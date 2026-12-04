@@ -20,7 +20,7 @@ Issue에는 다음 내용을 포함합니다.
 
 ## 2. 브랜치
 
-항상 최신 \`develop\`에서 시작합니다.
+항상 최신 `develop`에서 시작합니다.
 
 ~~~bash
 git status --short --branch
@@ -29,11 +29,11 @@ git pull --ff-only origin develop
 git switch -c feature/<issue-number>-<short-english-name>
 ~~~
 
-브랜치 이름에는 Issue 번호를 포함합니다. 기능 브랜치에서 \`git pull origin develop\`을 실행하지 않습니다. 충돌이 발생하면 임의로 reset하지 말고 팀원에게 알립니다.
+브랜치 이름에는 Issue 번호를 포함합니다. 기능 브랜치에서 `git pull origin develop`을 실행하지 않습니다. 충돌이 발생하면 임의로 reset하지 말고 팀원에게 알립니다.
 
 ## 3. 구현
 
-- 관리자 루트는 \`/\`이며 \`/admin\`을 붙이지 않습니다.
+- 관리자 루트는 `/`이며 `/admin`을 붙이지 않습니다.
 - Server Component를 기본으로 사용합니다.
 - API 요청, 타입, 스키마, UI, 페이지 로직을 분리합니다.
 - 기존 API Client와 인증 모듈을 재사용합니다.
@@ -65,11 +65,11 @@ git commit -m "feat(frontend/admin): 변경 내용 (#<issue-number>)"
 git push -u origin feature/<issue-number>-<short-english-name>
 ~~~
 
-커밋 종류는 \`feat\`, \`fix\`, \`refactor\`, \`docs\` 중 알맞은 것을 사용합니다. PR은 다음 기준으로 작성합니다.
+커밋 종류는 `feat`, `fix`, `refactor`, `docs` 중 알맞은 것을 사용합니다. PR은 다음 기준으로 작성합니다.
 
-- base: \`develop\`
+- base: `develop`
 - compare: 작업 feature 브랜치
-- 본문 첫 줄: \`Closes #<issue-number>\`
+- 본문 첫 줄: `Closes #<issue-number>`
 - 변경 사항과 범위 밖 사항
 - 실행한 검사 결과
 - Preview 주소와 확인한 화면
