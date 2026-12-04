@@ -8,11 +8,12 @@ import Button from "@/shared/components/ui/Button";
 const inputClassName =
   "w-full rounded-lg border border-border bg-surface px-4 py-3 text-ink outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
-export function AdminLoginForm() {
+export function AdminLoginForm({ destination }: { destination: string }) {
   const [error, submit, pending] = useActionState(loginAdmin, "");
 
   return (
     <form action={submit} aria-busy={pending} className="grid gap-5">
+      <input type="hidden" name="returnTo" value={destination} />
       <label className="grid gap-2 text-label-14 font-bold">
         관리자 이메일
         <input

@@ -4,6 +4,7 @@
 import { redirect } from "next/navigation";
 
 import { authenticateAdmin, refreshAdminSession, revokeAdminSession } from "./admin-login-api";
+import { getAdminLoginDestination } from "./login-destination";
 import { clearAdminSession, getAdminSession, sessionSchedule, setAdminSession } from "./session";
 import { isAdminSessionConfigured } from "./session-token";
 
@@ -35,7 +36,7 @@ export async function loginAdmin(_previous: string, formData: FormData): Promise
     return messages.unavailable;
   }
 
-  redirect("/");
+  redirect(getAdminLoginDestination(formData.get("returnTo")));
 }
 
 export async function renewAdminSession() {

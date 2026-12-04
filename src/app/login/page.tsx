@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { getAdminLoginDestination } from "@/features/admin/auth/login-destination";
 import { getAdminSession } from "@/features/admin/auth/session";
 import { AdminLoginForm } from "@/features/admin/components/organisms/AdminLoginForm";
 
@@ -13,10 +14,15 @@ export const metadata: Metadata = {
 export default async function AdminLoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ logout?: string | string[]; session?: string | string[] }>;
+  searchParams: Promise<{
+    logout?: string | string[];
+    session?: string | string[];
+    returnTo?: string | string[];
+  }>;
 }) {
-  if (await getAdminSession()) redirect("/");
-  const { logout, session } = await searchParams;
+  const { logout, session, returnTo } = await searchParams;
+  const destination = getAdminLoginDestination(returnTo);
+  if (await getAdminSession()) redirect(destination);
 
   return (
     <main className="grid min-h-dvh place-items-center bg-background px-4 py-10 text-ink">
@@ -37,7 +43,7 @@ export default async function AdminLoginPage({
             관리자 세션이 종료됐습니다. 다시 로그인해 주세요.
           </p>
         )}
-        <AdminLoginForm />
+        <AdminLoginForm destination={destination} />
       </section>
     </main>
   );

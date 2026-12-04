@@ -12,7 +12,13 @@ export function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === "/login") return NextResponse.next();
 
   const session = verifyAdminSessionToken(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
-  if (!session) return NextResponse.redirect(new URL("/login", request.url));
+  if (!session) {
+    const login = new URL("/login", request.url);
+    if (request.method === "GET" || request.method === "HEAD") {
+      login.searchParams.set("returnTo", request.nextUrl.pathname + request.nextUrl.search);
+    }
+    return NextResponse.redirect(login);
+  }
 
   if (
     (request.method === "GET" || request.method === "HEAD") &&
