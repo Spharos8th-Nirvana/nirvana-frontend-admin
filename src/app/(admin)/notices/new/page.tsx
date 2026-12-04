@@ -2,6 +2,10 @@
  * ─────────────────────────────────────────────────────────────
  * 파일: src/app/(admin)/notices/new/page.tsx
  * 화면: 관리자 공지 작성 (브라우저 주소 /notices/new)
+ *
+ * ★ 변경 (2026-12-04, Admin #10 — 목록 복귀 때 검색 조건 유지): 목록에서 넘어온 검색 조건(?keyword=…&status=…&pinned=…)을
+ *   받아 "돌아갈 목록 주소"(listHref)를 만듭니다. 위치 줄의 "공지 관리"와 [취소]가 그 주소로 가서 같은 검색 결과가 보입니다.
+ *   조건 없이 /notices/new 를 직접 열면 listHref = /notices (전체 목록). 모르는 값은 parseNoticeSearch 가 버립니다.
  * ─────────────────────────────────────────────────────────────
  *
  * [이 파일은 무엇인가]
@@ -36,6 +40,10 @@ import type { Metadata } from "next";
 import { AdminBreadcrumb } from "@/features/admin/components/molecules/AdminBreadcrumb";
 // 입력 묶음 (유일한 Client Component)
 import { AdminNoticeEditorTemplate } from "@/features/admin/components/templates/AdminNoticeEditorTemplate";
+// ★ 변경 (2026-12-04, Admin #10): 주소의 공지 검색 조건 정리(parse) + 주소 뒤 글자로 바꾸기(suffix)
+import { noticeSearchSuffix, parseNoticeSearch } from "@/features/admin/utils/admin-list-search";
+// ★ 변경 (2026-12-04, Admin #10): 주소 조건의 모양 (모양만 쓰므로 import type)
+import type { AdminSearchParams } from "@/features/admin/utils/admin-search-params";
 
 // 브라우저 탭 제목: "공지 작성 | NIRVANA"
 export const metadata: Metadata = {
@@ -43,7 +51,13 @@ export const metadata: Metadata = {
 };
 
 // 이 주소의 화면. 이름 = Admin + 화면 이름 + Page
-export default function AdminNoticeNewPage() {
+// ★ 변경 (2026-12-04, Admin #10): async + searchParams — 목록에서 넘어온 검색 조건을 await 로 꺼내기 위해 (Next.js 16: Promise)
+export default async function AdminNoticeNewPage({
+  searchParams,
+}: Readonly<{ searchParams: Promise<AdminSearchParams> }>) {
+  // ★ 변경 (2026-12-04, Admin #10): 돌아갈 목록 주소 — 예 "/notices?keyword=환불&pinned=PINNED", 조건이 없으면 "/notices"
+  const listHref = `/notices${noticeSearchSuffix(parseNoticeSearch(await searchParams))}`;
+
   return (
     // 본문: 안쪽 여백 32px, 위에서 아래로(사이 24px) — 다른 관리자 화면과 같음
     <main className="flex flex-col gap-6 p-8">
@@ -51,7 +65,8 @@ export default function AdminNoticeNewPage() {
       <AdminBreadcrumb
         items={[
           { label: "관리자", href: "/" },
-          { label: "공지 관리", href: "/notices" },
+          // ★ 변경 (2026-12-04, Admin #10): "/notices" → listHref (검색 조건을 지닌 목록으로)
+          { label: "공지 관리", href: listHref },
           { label: "공지 작성" },
         ]}
       />
@@ -60,7 +75,8 @@ export default function AdminNoticeNewPage() {
       <h1 className="text-display-30 font-bold text-ink">공지 작성</h1>
 
       {/* 입력 묶음: notice 를 안 넘김 = 빈 칸으로 시작 */}
-      <AdminNoticeEditorTemplate />
+      {/* ★ 변경 (2026-12-04, Admin #10): listHref — [취소]가 돌아갈 목록 주소 */}
+      <AdminNoticeEditorTemplate listHref={listHref} />
     </main>
   );
 }

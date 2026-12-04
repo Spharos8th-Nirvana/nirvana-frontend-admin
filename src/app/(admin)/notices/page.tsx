@@ -7,6 +7,10 @@
  *   utils/admin-list-search.ts 의 parseNoticeSearch · filterNotices 로 정리·필터한 목록만 표에 넘기고, 조건은 검색줄 칸에 다시 채웁니다.
  *   Next.js 16 에서 searchParams 는 Promise (page.md "Handling filtering with searchParams"). 요약 카드 등 전체 숫자는 걸러지지 않은 목록 그대로.
  *   API 가 생기면 search 를 API 에 넘기고 filterNotices 만 빼면 됩니다.
+ *
+ * ★ 변경 (2026-12-04, Admin #10 — 목록 복귀 때 검색 조건 유지): 지금 검색 조건을 주소 글자(searchSuffix)로 만들어
+ *   목록 묶음에 넘깁니다. 표의 [+ 공지 작성]·[수정] 링크가 그 글자를 달고 새 탭을 열고,
+ *   작성·수정 화면의 [취소]·"공지 관리" 위치 링크가 같은 조건의 목록으로 돌아옵니다. (전에는 늘 전체 목록 /notices 로 돌아감)
  * ─────────────────────────────────────────────────────────────
  *
  * [이 파일은 무엇인가]
@@ -42,7 +46,12 @@ import { AdminNoticesTemplate } from "@/features/admin/components/templates/Admi
 // 임시 공지 8개
 import { adminNotices } from "@/features/admin/data/admin-notices";
 // ★ 변경: 주소의 검색 조건 정리 + 목록 거르기 도우미
-import { filterNotices, parseNoticeSearch } from "@/features/admin/utils/admin-list-search";
+// ★ 변경 (2026-12-04, Admin #10): + noticeSearchSuffix — 검색 조건을 주소 뒤 글자로 (작성·수정 링크에 붙임)
+import {
+  filterNotices,
+  noticeSearchSuffix,
+  parseNoticeSearch,
+} from "@/features/admin/utils/admin-list-search";
 
 // ★ 변경: 이 페이지가 받는 값 — 주소 뒤 검색 조건 (Next.js 16: Promise)
 type PageProps = Readonly<{
@@ -79,7 +88,12 @@ export default async function AdminNoticesPage({ searchParams }: PageProps) {
 
       {/* 공지 목록 (고정 버튼은 화면 안에서 동작) */}
       {/* ★ 변경: 걸러진 목록(rows)만. key: 조건이 바뀌면 새로 그려 고른 줄을 비움 */}
-      <AdminNoticesTemplate key={JSON.stringify(search)} notices={rows} />
+      {/* ★ 변경 (2026-12-04, Admin #10): searchSuffix — 지금 검색 조건 "?keyword=…" (없으면 ""). 표의 작성·수정 링크에 붙음 */}
+      <AdminNoticesTemplate
+        key={JSON.stringify(search)}
+        notices={rows}
+        searchSuffix={noticeSearchSuffix(search)}
+      />
 
       {/* 규칙 안내 (Figma 회색 메모) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">
