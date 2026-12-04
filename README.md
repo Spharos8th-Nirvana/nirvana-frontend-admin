@@ -25,7 +25,6 @@ pnpm start
 
 ## 온보딩
 
-새 Admin 저장소에서 작업을 시작하기 전에 [ADMIN_ONBOARDING.md](./ADMIN_ONBOARDING.md)를 먼저 읽습니다. 저장소 구조, `/` 루트 라우팅, 팀·프론트엔드 컨벤션, API·권한 규칙, AI 작업 프롬프트, Issue·브랜치·PR 절차를 정리해 두었습니다.
+새 Admin 저장소에서 작업을 시작하기 전에 [ADMIN_ONBOARDING.md](./ADMIN_ONBOARDING.md)를 먼저 읽습니다. 저장소 구조, `/` 루트 라우팅, 팀·프론트엔드 컨벤션, API·권한 규칙, AI 작업 프롬프트, Issue·브랜치·PR 절차를 정리해 두었습니다. AI 규칙 파일은 저장소에 커밋하지 않고 이 문서와 기여 가이드를 기준으로 확인합니다.
 
-- AI 필수 규칙: [AGENTS.md](./AGENTS.md)
 - Issue·브랜치·PR 기여 절차: [CONTRIBUTING.md](./CONTRIBUTING.md)
