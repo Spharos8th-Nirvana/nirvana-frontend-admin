@@ -1,6 +1,6 @@
 # 기여 가이드
 
-Admin 저장소의 작업은 Issue, feature 브랜치, PR 순서로 진행합니다. 상세한 개발 규칙은 [ADMIN_ONBOARDING.md](./ADMIN_ONBOARDING.md), AI 필수 규칙은 [AGENTS.md](./AGENTS.md)를 참고합니다.
+Admin 저장소의 작업은 Issue, feature 브랜치, PR 순서로 진행합니다. 상세한 개발 규칙은 [ADMIN_ONBOARDING.md](./ADMIN_ONBOARDING.md)를 참고합니다. AI 작업 규칙도 해당 문서에 포함되어 있습니다.
 
 ## 1. Issue 작성
 
