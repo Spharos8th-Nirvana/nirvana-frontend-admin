@@ -20,12 +20,12 @@
  * 2) useState 로 "지금 고른 회원 번호"를 기억할 상자를 만듭니다. 처음에는 null(아무도 안 고름)
  * 3) 표에 3가지를 넘겨줍니다: 회원 목록 / 지금 고른 번호 / 고르면 부를 함수(handleSelectMember)
  * 4) 표에서 [이용 제한]/[상태 변경]을 누르면 → handleSelectMember(그 회원) 이 불려서
- *    setSelectedMemberId 로 기억 상자를 그 회원 번호로 바꿉니다.
- * 5) 기억 상자가 바뀌면 React가 이 부품을 다시 그립니다 → 표의 고른 줄이 칠해지고, 오른쪽 칸에 그 회원이 나옵니다.
+ *    setSelection 으로 고른 회원 번호를 기억합니다.
+ * 5) 기억 상자가 바뀌면 React가 이 부품을 다시 그립니다 → 표의 고른 줄이 칠해지고, 오른쪽 칸에 그 회원이 나옵니다. 상세 제목으로 스크롤과 초점을 옮깁니다.
  *
  * [연결점]
  * - 가져다 쓰는 것:
- *     useState ("react" — 컴포넌트의 기억 상자)
+ *     useState, useLayoutEffect, useRef ("react" — 선택과 상세 제목 초점)
  *     AdminMember 타입 (src/features/admin/types/admin-member.ts)
  *     AdminMemberTable (src/features/admin/components/organisms/AdminMemberTable.tsx)
  *     AdminMemberRestrictionPanel (src/features/admin/components/organisms/AdminMemberRestrictionPanel.tsx)
@@ -43,7 +43,7 @@
 "use client";
 
 // useState: React가 주는 "기억 상자" 만들기 도구 (값이 바뀌면 화면을 다시 그려 줌)
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 // 회원 한 명의 "모양(타입)"
 import type { AdminMember } from "@/features/admin/types/admin-member";
 // 회원 표 (organisms)
@@ -58,20 +58,22 @@ type AdminMembersTemplateProps = Readonly<{
 
 // 이름 붙여 내보내기: 페이지에서 import { AdminMembersTemplate } 로 가져다 씁니다.
 export function AdminMembersTemplate({ members }: AdminMembersTemplateProps) {
-  // 기억 상자 만들기
-  // selectedMemberId: 지금 상자에 든 값 (지금 고른 회원 번호)
-  // setSelectedMemberId: 상자 값을 바꾸는 함수 (바꾸면 화면이 다시 그려짐)
-  // useState<string | null>(null): 상자에는 글자(번호) 또는 null 이 들어가고, 처음 값은 null(아무도 안 고름)
-  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
-
-  // 기억한 번호로, 회원 목록에서 그 회원을 찾습니다.
-  // .find(): 목록에서 조건에 맞는 첫 번째 것을 찾아 줌 (없으면 undefined)
-  // ?? null: 못 찾았으면(undefined) null 로 바꿈 → 오른쪽 칸은 member 로 AdminMember 또는 null 만 받기 때문
+  const [selection, setSelection] = useState<{ memberId: string } | null>(null);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const selectedMemberId = selection?.memberId ?? null;
   const selectedMember = members.find((member) => member.id === selectedMemberId) ?? null;
 
-  // 표에서 버튼이 눌리면 불릴 함수: 그 회원의 번호를 기억 상자에 넣습니다.
+  useLayoutEffect(() => {
+    if (!selection) return;
+
+    const heading = detailHeading.current;
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "center" });
+  }, [selection]);
+
   function handleSelectMember(member: AdminMember) {
-    setSelectedMemberId(member.id);
+    // 같은 회원을 다시 골라도 상세 화면으로 이동합니다.
+    setSelection({ memberId: member.id });
   }
 
   return (
@@ -89,7 +91,7 @@ export function AdminMembersTemplate({ members }: AdminMembersTemplateProps) {
       />
 
       {/* 오른쪽: 이용 제한 / 해제 칸. 지금 고른 회원(없으면 null)을 넘겨줌 */}
-      <AdminMemberRestrictionPanel member={selectedMember} />
+      <AdminMemberRestrictionPanel member={selectedMember} headingRef={detailHeading} />
     </div>
   );
 }
