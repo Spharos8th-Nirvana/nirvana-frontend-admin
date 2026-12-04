@@ -1,0 +1,244 @@
+/**
+ * ─────────────────────────────────────────────────────────────
+ * 파일: src/features/admin/utils/admin-list-search.ts
+ * 화면: 관리자 목록 화면 7곳의 검색줄 → 표
+ *       운영자 신청(/operators) · 등록 사찰(/operators/temples) · 프로그램(/programs)
+ *       예약(/bookings) · 결제·환불(/payments) · 신고(/reports) · 공지(/notices)
+ * ─────────────────────────────────────────────────────────────
+ *
+ * [이 파일은 무엇인가]
+ * - 화면마다 "주소의 검색 조건 정리(parse…)"와 "조건에 맞는 것만 남기기(filter…)" 함수가 한 쌍씩 있습니다.
+ * - 회원 관리(utils/admin-member-search.ts)와 같은 방식입니다:
+ *   [검색] → 주소가 ?keyword=…&status=… 로 바뀜 → page.tsx(서버)가 이 함수로 걸러 표에 넘김
+ * - 나중에 목록 API 가 생기면, parse 결과를 API 에 넘기고 filter 함수만 빼면 됩니다.
+ *
+ * [값의 출처]
+ * - 선택지 코드는 각 화면 types 파일의 이름표 목록과 같습니다 (DDL 코드 / 일부 임시 — 각 types 주석 참고)
+ * - 날짜 칸(신청 기간·등록일·최종 신고일)은 화면 글자 "2026.11.26" 을 "2026-11-26" 으로 바꿔 비교합니다 (임시 데이터가 글자라서)
+ *
+ * [작동 순서]
+ * 1) page.tsx: const search = parse…(await searchParams)
+ * 2) page.tsx: const rows = filter…(임시 데이터, search)
+ * 3) 걸러진 rows 는 표로, search 는 검색줄 칸에 다시 채움
+ *
+ * [연결점]
+ * - 가져다 쓰는 것: utils/admin-search-params.ts (readParam · pickParam · hasText), 각 화면 types
+ * - 이 파일을 쓰는 곳: 위 7개 화면의 page.tsx 와 검색줄(molecules/*SearchBar.tsx — 모양만 import type)
+ *
+ * [Server / Client]
+ * - 'use client' 없음. 함수만 있어 서버(page.tsx)에서 부릅니다.
+ * ─────────────────────────────────────────────────────────────
+ */
+
+// 주소 조건 도우미 3개
+import {
+  type AdminSearchParams,
+  hasText,
+  pickParam,
+  readParam,
+} from "@/features/admin/utils/admin-search-params";
+// 화면별 데이터 모양과 코드 이름표 (모양만 쓰는 것은 import type)
+import {
+  adminApiFailureTypeLabels,
+  adminApprovalStatusLabels,
+  type AdminOperatorApplication,
+} from "@/features/admin/types/admin-operator-application";
+import {
+  adminTempleRegions,
+  adminTempleStatusLabels,
+  type AdminTemple,
+} from "@/features/admin/types/admin-temple";
+import {
+  adminProgramCategoryLabels,
+  type AdminProgram,
+} from "@/features/admin/types/admin-program";
+import { adminBookingStatusLabels, type AdminBooking } from "@/features/admin/types/admin-booking";
+import {
+  adminPaymentMethodLabels,
+  adminPaymentStatusLabels,
+  adminTransactionTypeLabels,
+  type AdminPayment,
+} from "@/features/admin/types/admin-payment";
+import {
+  adminReportReasonLabels,
+  adminReportTargetTypeLabels,
+  type AdminReportTarget,
+} from "@/features/admin/types/admin-report";
+import { adminNoticeStatusLabels, type AdminNotice } from "@/features/admin/types/admin-notice";
+
+// 이름표 목록(Record)의 코드만 꺼내기: { PAID: "결제 완료", … } → ["PAID", …]
+const codesOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
+
+// "2026.11.26" (또는 "2026.11.26 18:42") → "2026-11-26" — 날짜 칸(<input type="date">) 값과 비교하려고
+const toDateValue = (text: string | undefined) => (text ?? "").slice(0, 10).replaceAll(".", "-");
+
+// 날짜가 시작일 이상 · 끝일 이하인지 (빈 칸이면 그쪽 제한 없음). "YYYY-MM-DD" 글자는 크기 비교가 날짜 비교와 같음
+const inRange = (text: string | undefined, from: string, to: string) => {
+  const date = toDateValue(text);
+  return (from === "" || date >= from) && (to === "" || date <= to);
+};
+
+// 날짜 칸 값: "YYYY-MM-DD" 모양일 때만 (아니면 "")
+const readDate = (params: AdminSearchParams, key: string) => {
+  const value = readParam(params, key);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
+};
+
+// ───────── 운영자 신청 (/operators) ─────────
+export type AdminApplicationSearch = ReturnType<typeof parseApplicationSearch>;
+export function parseApplicationSearch(params: AdminSearchParams) {
+  return {
+    keyword: readParam(params, "keyword"),
+    api: pickParam(params, "api", codesOf(adminApiFailureTypeLabels)),
+    status: pickParam(params, "status", codesOf(adminApprovalStatusLabels)),
+    from: readDate(params, "from"),
+    to: readDate(params, "to"),
+  };
+}
+export function filterApplications(rows: AdminOperatorApplication[], s: AdminApplicationSearch) {
+  return rows.filter(
+    (row) =>
+      (s.api === "" || row.apiFailureType === s.api) &&
+      (s.status === "" || row.status === s.status) &&
+      inRange(row.createdAt, s.from, s.to) &&
+      // 검색어: 신청인 ID / 등록번호 / 사업자명 (검색줄 안내 글과 같음)
+      hasText(s.keyword, row.operatorLoginId, row.registrationNumber, row.businessName),
+  );
+}
+
+// ───────── 등록 사찰 (/operators/temples) ─────────
+export type AdminTempleSearch = ReturnType<typeof parseTempleSearch>;
+export function parseTempleSearch(params: AdminSearchParams) {
+  return {
+    keyword: readParam(params, "keyword"),
+    region: pickParam(params, "region", adminTempleRegions),
+    status: pickParam(params, "status", codesOf(adminTempleStatusLabels)),
+    // 정렬은 "전체"가 없어서, 모르는 값이면 기본 "최신 등록순"
+    sort: pickParam(params, "sort", ["latest", "name"] as const) || "latest",
+    from: readDate(params, "from"),
+    to: readDate(params, "to"),
+  };
+}
+export function filterTemples(rows: AdminTemple[], s: AdminTempleSearch) {
+  const found = rows.filter(
+    (row) =>
+      (s.region === "" || row.region === s.region) &&
+      (s.status === "" || row.status === s.status) &&
+      inRange(row.createdAt, s.from, s.to) &&
+      // 검색어: 사찰명 / 담당 운영자 아이디
+      hasText(s.keyword, row.name, row.ownerLoginId),
+  );
+  // 정렬: 최신 등록순 = 등록일 늦은 것부터 / 사찰명순 = 가나다순. [...found]: 원본을 바꾸지 않게 복사
+  return [...found].sort((a, b) =>
+    s.sort === "name" ? a.name.localeCompare(b.name, "ko") : b.createdAt.localeCompare(a.createdAt),
+  );
+}
+
+// ───────── 프로그램 (/programs) ─────────
+export type AdminProgramSearch = ReturnType<typeof parseProgramSearch>;
+export function parseProgramSearch(params: AdminSearchParams) {
+  return {
+    keyword: readParam(params, "keyword"),
+    // ADMIN_SUSPENDED = "관리자 중지" (DDL adminSuspended — 상태 코드와 따로 있는 표시)
+    status: pickParam(params, "status", ["ACTIVE", "SUSPENDED", "ADMIN_SUSPENDED"] as const),
+    category: pickParam(params, "category", codesOf(adminProgramCategoryLabels)),
+  };
+}
+export function filterPrograms(rows: AdminProgram[], s: AdminProgramSearch) {
+  return rows.filter((row) => {
+    if (s.status === "ADMIN_SUSPENDED" && !row.adminSuspended) return false;
+    if ((s.status === "ACTIVE" || s.status === "SUSPENDED") && row.status !== s.status)
+      return false;
+    if (s.category !== "" && row.category !== s.category) return false;
+    // 검색어: 사찰명 / 프로그램명
+    return hasText(s.keyword, row.templeName, row.name);
+  });
+}
+
+// ───────── 예약 (/bookings) ─────────
+export type AdminBookingSearch = ReturnType<typeof parseBookingSearch>;
+export function parseBookingSearch(params: AdminSearchParams) {
+  return {
+    number: readParam(params, "number"),
+    temple: readParam(params, "temple"),
+    user: readParam(params, "user"),
+    status: pickParam(params, "status", codesOf(adminBookingStatusLabels)),
+  };
+}
+export function filterBookings(rows: AdminBooking[], s: AdminBookingSearch) {
+  return rows.filter(
+    (row) =>
+      (s.status === "" || row.status === s.status) &&
+      hasText(s.number, row.bookingNumber) &&
+      hasText(s.temple, row.templeName) &&
+      hasText(s.user, row.contactName),
+  );
+}
+
+// ───────── 결제·환불 (/payments) ─────────
+export type AdminPaymentSearch = ReturnType<typeof parsePaymentSearch>;
+export function parsePaymentSearch(params: AdminSearchParams) {
+  return {
+    number: readParam(params, "number"),
+    type: pickParam(params, "type", codesOf(adminTransactionTypeLabels)),
+    status: pickParam(params, "status", codesOf(adminPaymentStatusLabels)),
+    method: pickParam(params, "method", codesOf(adminPaymentMethodLabels)),
+  };
+}
+export function filterPayments(rows: AdminPayment[], s: AdminPaymentSearch) {
+  return rows.filter(
+    (row) =>
+      (s.type === "" || row.transactionType === s.type) &&
+      (s.status === "" || row.status === s.status) &&
+      (s.method === "" || row.method === s.method) &&
+      // 번호: 결제 번호(P-…) 또는 예약 번호(R-…)
+      hasText(s.number, row.paymentNumber, row.bookingNumber),
+  );
+}
+
+// ───────── 신고 (/reports) ─────────
+export type AdminReportSearch = ReturnType<typeof parseReportSearch>;
+export function parseReportSearch(params: AdminSearchParams) {
+  return {
+    target: pickParam(params, "target", codesOf(adminReportTargetTypeLabels)),
+    reason: pickParam(params, "reason", codesOf(adminReportReasonLabels)),
+    // 상태: 노출 / 자동 숨김 (DDL hiddenAt 이 있으면 숨김)
+    status: pickParam(params, "status", ["VISIBLE", "HIDDEN"] as const),
+    from: readDate(params, "from"),
+    to: readDate(params, "to"),
+  };
+}
+export function filterReportTargets(rows: AdminReportTarget[], s: AdminReportSearch) {
+  return rows.filter((row) => {
+    if (s.target !== "" && row.targetType !== s.target) return false;
+    // 신고 유형: 그 대상에 들어온 신고 중 하나라도 그 유형이면
+    if (s.reason !== "" && !row.reports.some((report) => report.reasonType === s.reason))
+      return false;
+    if (s.status === "HIDDEN" && row.hiddenAt === undefined) return false;
+    if (s.status === "VISIBLE" && row.hiddenAt !== undefined) return false;
+    // 기간: 최종 신고일 기준
+    return inRange(row.lastReportedAt, s.from, s.to);
+  });
+}
+
+// ───────── 공지 (/notices) ─────────
+export type AdminNoticeSearch = ReturnType<typeof parseNoticeSearch>;
+export function parseNoticeSearch(params: AdminSearchParams) {
+  return {
+    keyword: readParam(params, "keyword"),
+    // 게시 상태 3가지 + HIDDEN(숨김 — DDL hidden 칸)
+    status: pickParam(params, "status", [...codesOf(adminNoticeStatusLabels), "HIDDEN"] as const),
+    pinned: pickParam(params, "pinned", ["PINNED", "NOT_PINNED"] as const),
+  };
+}
+export function filterNotices(rows: AdminNotice[], s: AdminNoticeSearch) {
+  return rows.filter((row) => {
+    if (s.status === "HIDDEN" && !row.hidden) return false;
+    if (s.status !== "" && s.status !== "HIDDEN" && (row.hidden || row.status !== s.status))
+      return false;
+    if (s.pinned === "PINNED" && !row.pinned) return false;
+    if (s.pinned === "NOT_PINNED" && row.pinned) return false;
+    // 검색어: 공지 제목
+    return hasText(s.keyword, row.title);
+  });
+}

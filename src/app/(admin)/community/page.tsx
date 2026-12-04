@@ -1,0 +1,79 @@
+/**
+ * ─────────────────────────────────────────────────────────────
+ * 파일: src/app/(admin)/community/page.tsx
+ * 화면: 관리자 커뮤니티 관리 (브라우저 주소 /community)
+ *
+ * - 관리자 세션과 권한 검증이 연결될 때까지 기존 임시 카테고리 7개를 사용합니다.
+ * - 추가·수정·순서 변경·보관·복원은 현재 화면에서만 반영됩니다.
+ * ─────────────────────────────────────────────────────────────
+ *
+ * [이 파일은 무엇인가]
+ * - 관리자가 /community 에 들어왔을 때 보는 "커뮤니티 관리" 페이지입니다. (Figma "18. 커뮤니티 관리 (카테고리)")
+ * - "조립만" 합니다: 제목 + 묶음 부품(AdminCommunityTemplate: 운영 중 표 · 보관 표 · 추가 칸) + 아래 규칙 안내
+ * - 커뮤니티 게시판(DDL boardTypes.code = 'COMMUNITY')의 카테고리(DDL boardCategories)를 다룹니다.
+ *
+ * [주소가 정해지는 원리]
+ *     src/app/(admin)/community/page.tsx  →  /community
+ * - 사이드바 "커뮤니티 관리" 메뉴 주소와 같습니다. 이 파일이 생기기 전에는 404 였습니다.
+ *
+ * [작동 순서]
+ * 1) 사이드바 "커뮤니티 관리" → 루트 틀 → 관리자 틀(사이드바 강조) → 이 파일
+ * 2) 임시 카테고리 7개(adminBoardCategories)를 묶음 부품에 넘김
+ * 3) 탭 제목 "커뮤니티 관리 | NIRVANA"
+ *
+ * [연결점]
+ * - 가져다 쓰는 것: AdminCommunityTemplate (templates), adminBoardCategories (data — 임시, API 생기면 교체)
+ * - 이 파일을 부르는 것: Next.js (주소 /community)
+ * - 본보기: src/app/(admin)/permissions/page.tsx (#59)
+ *
+ * [Server Component]
+ * - 'use client' 없음. 클릭 반응은 AdminCommunityTemplate 안에서만.
+ * ─────────────────────────────────────────────────────────────
+ */
+
+// 탭 제목 정보 타입
+import type { Metadata } from "next";
+// 운영 중 표 + 보관 표 + 추가 칸 묶음 (유일한 Client Component)
+import { AdminCommunityTemplate } from "@/features/admin/components/templates/AdminCommunityTemplate";
+// 임시 카테고리 7개
+import { adminBoardCategories } from "@/features/admin/data/admin-community";
+
+// 탭 제목: "커뮤니티 관리 | NIRVANA"
+export const metadata: Metadata = {
+  title: "커뮤니티 관리",
+};
+
+// 아래 규칙 안내 (Figma 아래 메모 3줄을 화면용으로 + 바꾼 점)
+const ruleNotes = [
+  "카테고리는 관리자만 추가·이름 수정·순서 변경할 수 있습니다. 삭제 대신 보관과 복원을 씁니다 (DB boardCategories.active)",
+  "카테고리는 커뮤니티 게시판에서만 씁니다 (공지·FAQ 에는 없음). 같은 게시판 안에서 이름이 겹치면 안 됩니다 (보관된 것 포함)",
+  "보관된 카테고리의 기존 글을 어떻게 보여 줄지는 팀 결정 필요",
+  "Figma 의 끌어서 순서 바꾸기는 [↑][↓] 버튼으로 바꿨습니다 (새 패키지 없이). 게시글 수는 posts 에서 세는 값이라 API 확인 필요",
+  "순서·이름·보관·추가는 아직 화면 안에서만 바뀌고, 새로고침하면 처음으로 돌아갑니다 (서버 저장은 관리자 로그인 뒤)",
+];
+
+// 이 주소의 화면. 이름 = Admin + 화면 이름 + Page
+export default function AdminCommunityPage() {
+  return (
+    // 본문: 여백 32px, 위에서 아래로(사이 24px) — 다른 관리자 화면과 같음
+    <main className="flex flex-col gap-6 p-8">
+      {/* 페이지 큰 제목 (Figma 글자 "커뮤니티 관리") */}
+      <h1 className="text-display-30 font-bold text-ink">커뮤니티 관리</h1>
+
+      {/* 관리자 세션 연동 전에는 기존 임시 목록을 표시합니다. */}
+      <p role="status" className="text-label-13 text-muted">
+        관리자 세션 연동 전에는 임시 카테고리 목록을 표시합니다.
+      </p>
+
+      {/* 운영 중 표 + 보관 표 + 추가 칸 */}
+      <AdminCommunityTemplate categories={adminBoardCategories} />
+
+      {/* 규칙 안내 (Figma 회색 메모) */}
+      <ul className="flex flex-col gap-1 text-label-12 text-muted">
+        {ruleNotes.map((note) => (
+          <li key={note}>· {note}</li>
+        ))}
+      </ul>
+    </main>
+  );
+}
