@@ -17,6 +17,9 @@
  * - [등록]/[수정]: 빠진 칸이 있으면 빨간 글자로 알려 주고, 모두 채웠으면 "아직 저장되지 않습니다" 안내를 보여 줌
  * - [취소]: 공지 관리 목록으로 돌아가며 이전 검색 조건을 유지
  *   ★ 변경 (2026-12-04, Admin #10): 전에는 늘 "/notices"(전체 목록). 이제 페이지가 넘긴 listHref(검색 조건을 지닌 목록 주소)로 갑니다.
+ * - ★ 변경 (2026-12-05, 새 Admin #38): 입력(사진 포함)이 처음 값과 달라졌으면, 탭 닫기 · 새로고침 · [취소] · 메뉴 이동 전에
+ *   "저장하지 않은 내용이 있어요" 확인을 받음 (utils/use-unsaved-changes-warning.ts — FAQ · 알림 편집과 같은 방식).
+ *   서버 저장이 없어 [등록]/[수정]을 눌러도 경고는 남음 — 저장 API 연결 때 저장 성공 뒤 경고를 끄도록 바꿈
  *
  * [빠진 칸 검사 — DDL 규칙에 맞춤]
  * - 제목: 비면 안 됨 (DDL posts.title NOT NULL) / 내용: 비면 안 됨 (DDL posts.content NOT NULL)
@@ -65,6 +68,8 @@ import { AdminNoticeEditorFields } from "@/features/admin/components/organisms/A
 import { AdminNoticeImageField } from "@/features/admin/components/organisms/AdminNoticeImageField";
 // 미리보기 카드
 import { AdminNoticePreview } from "@/features/admin/components/organisms/AdminNoticePreview";
+// ★ 변경 (2026-12-05, 새 Admin #38): 저장하지 않고 나갈 때 경고 도우미
+import { useUnsavedChangesWarning } from "@/features/admin/utils/use-unsaved-changes-warning";
 
 // 이 부품이 받는 값: notice = 수정할 공지 (새로 쓸 때는 안 넘김)
 type AdminNoticeEditorTemplateProps = Readonly<{
@@ -128,6 +133,12 @@ export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEdito
   const isEdit = notice !== undefined;
   // 입력값 상자를 기억. useState(함수): 처음 한 번만 createInitialValues 를 실행해 처음 값으로 씀
   const [values, setValues] = useState<AdminNoticeFormValues>(() => createInitialValues(notice));
+  // ★ 변경 (2026-12-05, 새 Admin #38): 처음 값을 따로 기억 (비교 기준 — 한 번 만든 뒤 바뀌지 않음)
+  const [initialValues] = useState<AdminNoticeFormValues>(() => createInitialValues(notice));
+  // ★ 변경: 칸 값(사진 목록 포함)을 글자로 바꿔 처음 값과 비교 → 하나라도 다르면 "저장하지 않은 변경 있음"
+  const hasUnsavedChanges = JSON.stringify(values) !== JSON.stringify(initialValues);
+  // ★ 변경: 변경이 있을 때만 나가기 전에 확인 (탭 닫기 · 새로고침 · [취소] · 메뉴)
+  useUnsavedChangesWarning(hasUnsavedChanges);
   // [미리보기] 카드가 열려 있는지
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   // 버튼 줄에 보여 줄 안내 글 (없으면 null)
