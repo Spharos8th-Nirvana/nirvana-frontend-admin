@@ -16,6 +16,13 @@
  * - 사용자 이름은 굵게 (Figma 와 같음)
  * - 표 아래: 총 N건, 페이지 번호, "20개씩"
  *
+ * [★ 변경 — 2026-12-04 좁은 화면의 관리 칸]
+ * - 폭이 768px 보다 좁으면 표가 카드보다 넓어 오른쪽 [상세]가 잘렸습니다.
+ * - 관리 칸만 오른쪽에 붙여 두고, 앞 칸은 표를 옆으로 밀어 봅니다. 넓은 화면에서는 안내 글을 숨깁니다.
+ *
+ * [★ 변경 — 2026-12-04 접근성 2번]
+ * - [상세] 가 꺼진 이유를 표 위에 보여 주고, 버튼은 aria-describedby 로 같은 글자를 연결합니다 (aria-description 제거).
+ *
  * [예약 상태 배지 — Figma 기준]
  * - 결제 대기 · 예약 확정 · 이용 완료 = 테두리만 / 취소 · 노쇼 = 진하게 (관리자가 눈여겨볼 예약)
  *
@@ -59,6 +66,11 @@ const badgeNormalClassName = `${badgeBaseClassName} border border-border text-in
 // 표 안 작은 버튼 모양
 const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60";
+// 좁은 화면에서도 오른쪽 관리 칸이 카드 안에 남도록 붙임
+const actionHeaderClassName =
+  "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+const actionCellClassName =
+  "sticky right-0 z-10 bg-surface px-3 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
 // ★ 변경 (2026-12-03): [상세] 를 눌러도 아무 일이 없어 "누를 수 있는 것처럼" 보이던 문제 → 누를 수 없게(disabled) + 이유
 const DETAIL_NOT_READY = "예약 상세 화면은 아직 없어요 (Figma 에 없음, 팀 확인 필요)";
 
@@ -75,17 +87,29 @@ export function AdminBookingTable({ bookings }: AdminBookingTableProps) {
         전체 예약
       </h2>
 
-      {/* 표가 넘치면 표만 옆으로 스크롤 */}
+      <p id="admin-booking-detail-note" className="mb-2 text-label-12 text-muted">
+        {DETAIL_NOT_READY}
+      </p>
+
+      {/* 768px 미만에서만. 넓은 화면은 관리 칸이 이미 보이므로 안내를 숨김 */}
+      <p className="mb-2 text-label-12 text-muted md:hidden">
+        오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
+      </p>
+      {/* 표가 넘치면 표만 옆으로 스크롤. 관리 칸은 sticky 로 오른쪽에 남음 */}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-label-14 text-ink">
           <thead className="bg-subtle">
             <tr>
-              {/* 칸 이름마다 th 하나 */}
+              {/* 칸 이름마다 th 하나. 관리만 오른쪽에 붙임 */}
               {columnTitles.map((title) => (
                 <th
                   key={title}
                   scope="col"
-                  className="px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  className={
+                    title === "관리"
+                      ? actionHeaderClassName
+                      : "px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  }
                 >
                   {title}
                 </th>
@@ -133,14 +157,15 @@ export function AdminBookingTable({ bookings }: AdminBookingTableProps) {
                     {adminBookingStatusLabels[booking.status]}
                   </span>
                 </td>
-                <td className="px-3 py-3">
-                  {/* [상세]: 모양만 (예약 상세 화면은 Figma 에 없음) */}
-                  {/* ★ 변경: disabled + title(마우스를 올리면 이유) + aria-description(화면 읽기 프로그램용 이유) */}
+                <td className={actionCellClassName}>
+                  {/* [상세]: 모양만 (예약 상세 화면은 Figma 에 없음). 좁은 화면에서는 오른쪽에 붙어 있음 */}
+                  {/* ★ 변경: disabled + title + aria-describedby(표 위 안내 글과 연결) */}
                   <button
                     type="button"
                     disabled
                     title={DETAIL_NOT_READY}
-                    aria-description={DETAIL_NOT_READY}
+                    aria-label={`예약 ${booking.bookingNumber} 상세`}
+                    aria-describedby="admin-booking-detail-note"
                     className={smallButtonClassName}
                   >
                     상세
