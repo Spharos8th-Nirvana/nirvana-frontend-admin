@@ -7,7 +7,7 @@
  * [이 파일은 무엇인가]
  * - 목록에서 고른 회원 한 명의 정보를 보여 주고, 이용 제한 사유·메모를 입력하는 칸입니다.
  * - 회원을 아직 고르지 않았으면 "목록에서 회원을 선택하세요" 안내만 보여 줍니다.
- * - [제한 해제] [이용 제한 적용] 버튼은 Issue #18 에서는 "모양만" 입니다. 실제 저장은 API 확정 후 별도 Issue.
+ * - ★ 변경 (새 Admin #34): [제한 해제] [이용 제한 적용]은 저장 API 연결 전까지 비활성화하고 이유를 안내합니다.
  *
  * [왜 organisms 인가]
  * - 대상 회원 정보 + 사유 고르기 + 메모 + 버튼이 모인 "이용 제한"이라는 독립된 큰 덩어리이기 때문입니다.
@@ -57,7 +57,11 @@ const restrictionReasons = [
 ];
 
 // 작은 버튼 공통 모양 (회원 표의 버튼과 같은 느낌)
-const buttonBaseClassName = "rounded-md px-4 py-2.5 text-label-14 font-bold whitespace-nowrap";
+const buttonBaseClassName =
+  "rounded-md px-4 py-2.5 text-label-14 font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40";
+
+// ★ 변경 (새 Admin #34): 마우스 안내와 보조 기술에서 쓸 저장 제한 이유입니다.
+const restrictionUnavailable = "이용 제한 저장은 관리자 API가 연결된 뒤 사용할 수 있어요.";
 
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminMemberRestrictionPanel } 로 가져다 씁니다.
 export function AdminMemberRestrictionPanel({ member }: AdminMemberRestrictionPanelProps) {
@@ -150,20 +154,30 @@ export function AdminMemberRestrictionPanel({ member }: AdminMemberRestrictionPa
             />
           </div>
 
-          {/* ── 버튼 2개 (모양만) ── */}
+          {/* ★ 변경 (새 Admin #34): 이용 제한과 해제에 동일한 저장 제한 설명을 연결합니다. */}
+          <span id="admin-member-restriction-unavailable" className="sr-only">
+            {restrictionUnavailable}
+          </span>
+          {/* ── 버튼 2개 ── */}
           {/* justify-end: 오른쪽 끝으로 붙임, gap-2: 버튼 사이 8px */}
           <div className="flex justify-end gap-2">
             {/* 보조 버튼: 테두리만 */}
             <button
               type="button"
-              className={`${buttonBaseClassName} border border-border text-ink hover:bg-subtle`}
+              disabled
+              title={restrictionUnavailable}
+              aria-describedby="admin-member-restriction-unavailable"
+              className={`${buttonBaseClassName} border border-border text-ink`}
             >
               제한 해제
             </button>
             {/* 주요 버튼: 딥그린 배경 + 흰 글자 (Figma 의 검은 버튼 자리) */}
             <button
               type="button"
-              className={`${buttonBaseClassName} bg-primary text-white hover:bg-primary-hover`}
+              disabled
+              title={restrictionUnavailable}
+              aria-describedby="admin-member-restriction-unavailable"
+              className={`${buttonBaseClassName} bg-primary text-white`}
             >
               이용 제한 적용
             </button>

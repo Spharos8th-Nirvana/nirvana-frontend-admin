@@ -8,7 +8,7 @@
  * - 표에서 [검토]로 고른 입점 신청 한 건의 자세한 정보를 보여 주는 오른쪽 칸입니다. (학교 비유: 칠판)
  * - 이 칸은 "보여 주기만" 합니다. 어떤 신청을 보여 줄지는 묶음 부품(AdminOperatorsTemplate — 파일 7)이 알려 줍니다.
  * - 아무 신청도 고르지 않았으면 "목록에서 [검토]를 누르면 여기에 신청이 표시됩니다" 안내만 보여 줍니다.
- * - [반려] [승인] 버튼은 "모양만" 있습니다. 눌러도 저장되지 않는 것이 정상입니다. (저장은 API 확정 후 별도 Issue)
+ * - ★ 변경 (새 Admin #34): [반려] [승인]과 서류 [열기]는 연결 전 비활성화하고 이유를 안내합니다.
  *
  * [왜 organisms 인가]
  * - 신청 정보 상자 + 배지 + 증명서 줄 + 검토 기록 + 입력칸 + 버튼을 묶어 "검토"라는 큰 덩어리 하나를 이루는 부품이라 organisms 에 둡니다.
@@ -30,7 +30,7 @@
  * [이미 처리된 신청(승인·반려)을 고르면] — 판단, 팀 확인 필요
  * - DDL 상 승인·반려는 한 번 처리하면 끝나는 일이라, 처리된 신청은 다시 처리하지 못하게:
  *     검토자·검토일을 보여 주고, 반려 사유는 저장된 글을 읽기 전용으로 보여 주고, [반려] [승인] 버튼은 흐리게(누를 수 없게) 둡니다.
- * - 대기(PENDING) 신청만 반려 사유를 쓸 수 있고 버튼이 진하게 보입니다. (그래도 저장은 아직 안 됨)
+ * - 대기(PENDING) 신청만 반려 사유를 쓸 수 있습니다. 저장 버튼은 API 연결 전까지 비활성화합니다.
  *
  * [작동 순서]
  * 1) 묶음 부품(파일 7)이 지금 고른 신청(없으면 null)을 application 으로 넘겨줍니다.
@@ -72,13 +72,17 @@ type AdminOperatorApplicationReviewPanelProps = Readonly<{
 }>;
 
 // 큰 버튼 공통 모양 ([반려] [승인]) — 회원 이용 제한 칸의 버튼과 같은 크기
-// disabled:...: 누를 수 없을 때(처리된 신청) 흐리게 + 마우스 모양을 "금지"로
+// disabled:...: 처리할 수 없는 버튼은 흐리게 + 마우스 모양을 "금지"로 표시합니다.
 const buttonBaseClassName =
   "rounded-md px-4 py-2.5 text-label-14 font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40";
 
 // 작은 테두리 버튼 모양 ([열기]) — 표의 [검토] 버튼과 같은 크기
 const smallButtonClassName =
-  "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle";
+  "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink disabled:cursor-not-allowed disabled:opacity-40";
+
+// ★ 변경 (새 Admin #34): 버튼의 마우스 안내와 보조 기술 설명에 같은 이유를 사용합니다.
+const certificateUnavailable = "서류 열기는 파일 저장소가 연결된 뒤 사용할 수 있어요.";
+const reviewUnavailable = "승인·반려 저장은 관리자 API가 연결된 뒤 사용할 수 있어요.";
 
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminOperatorApplicationReviewPanel } 로 가져다 씁니다.
 export function AdminOperatorApplicationReviewPanel({
@@ -120,7 +124,7 @@ type ReviewDetailProps = Readonly<{
 }>;
 
 function ReviewDetail({ application }: ReviewDetailProps) {
-  // 아직 처리하지 않은(대기) 신청인지 (참/거짓). 대기일 때만 반려 사유를 쓰고 버튼을 누를 수 있게 함
+  // 대기 신청에서만 반려 사유를 입력할 수 있습니다.
   const isPending = application.status === "PENDING";
 
   return (
@@ -167,8 +171,17 @@ function ReviewDetail({ application }: ReviewDetailProps) {
           <div className="flex items-center justify-between gap-2">
             {/* break-all: 긴 파일 이름이 칸을 넘으면 줄바꿈 */}
             <p className="text-label-13 break-all text-ink">{application.certificateFileName}</p>
-            {/* [열기] (모양만). 실제로 파일을 여는 동작은 범위 밖 (Issue #20) */}
-            <button type="button" className={smallButtonClassName}>
+            {/* ★ 변경 (새 Admin #34): 파일 저장소가 연결되기 전에는 열기 버튼을 비활성화합니다. */}
+            <span id="admin-operator-certificate-unavailable" className="sr-only">
+              {certificateUnavailable}
+            </span>
+            <button
+              type="button"
+              disabled
+              title={certificateUnavailable}
+              aria-describedby="admin-operator-certificate-unavailable"
+              className={smallButtonClassName}
+            >
               열기
             </button>
           </div>
@@ -216,23 +229,30 @@ function ReviewDetail({ application }: ReviewDetailProps) {
         />
       </div>
 
-      {/* ── 7) [반려] [승인] (모양만) ── */}
+      {/* ── 7) [반려] [승인] ── */}
+      {/* ★ 변경 (새 Admin #34): 저장할 수 없는 이유를 두 버튼에 연결합니다. */}
+      <span id="admin-operator-review-unavailable" className="sr-only">
+        {reviewUnavailable}
+      </span>
       {/* justify-end: 오른쪽 끝으로 붙임, gap-2: 버튼 사이 8px */}
       <div className="flex justify-end gap-2">
         {/* 보조 버튼 [반려]: 테두리만 (Figma 의 흰 버튼 자리) */}
-        {/* disabled={!isPending}: 이미 처리된 신청이면 누를 수 없게 흐리게 */}
         <button
           type="button"
-          disabled={!isPending}
-          className={`${buttonBaseClassName} border border-border text-ink hover:bg-subtle`}
+          disabled
+          title={reviewUnavailable}
+          aria-describedby="admin-operator-review-unavailable"
+          className={`${buttonBaseClassName} border border-border text-ink`}
         >
           반려
         </button>
         {/* 주요 버튼 [승인]: 딥그린 배경 + 흰 글자 (Figma 의 검은 버튼 자리) */}
         <button
           type="button"
-          disabled={!isPending}
-          className={`${buttonBaseClassName} bg-primary text-white hover:bg-primary-hover`}
+          disabled
+          title={reviewUnavailable}
+          aria-describedby="admin-operator-review-unavailable"
+          className={`${buttonBaseClassName} bg-primary text-white`}
         >
           승인
         </button>
