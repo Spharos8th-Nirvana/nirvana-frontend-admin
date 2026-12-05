@@ -4,9 +4,16 @@
  * 화면: 관리자 알림 관리 (/notifications) 묶음
  * ─────────────────────────────────────────────────────────────
  *
+ * ★ 변경 (2026-12-04, 새 Admin #15 — 알림 템플릿 검색 조건 유지):
+ *   - "알림 템플릿" 탭: [검색]을 누르면 고른 유형 · 채널 · 사용 여부를 주소(/notifications?type=…&channel=…&active=…)에 남깁니다.
+ *     새로고침하거나 같은 주소를 다시 열면, page.tsx 가 주소를 읽어 넘겨준 조건(templateSearch)으로 검색칸과 표가 돌아옵니다.
+ *     조건을 모두 "전체"로 두고 [검색]하면 주소가 /notifications 로 돌아가 전체 목록이 됩니다.
+ *   - "발송 내역" 탭: 바꾸지 않았습니다. 예전처럼 화면 안에서만 거르고, 수신자 같은 값은 주소에 넣지 않습니다.
+ *   - 바뀐 곳: 설명 블록, import 2줄, 받는 값 templateSearch, 템플릿 검색칸 기억 방식, 템플릿 [검색] 동작, 템플릿 표 거르기
+ *
  * [이 파일은 무엇인가]
  * - 탭 "알림 템플릿"(Figma 13) 과 "발송 내역"(Figma 14) 을 한 주소에서 바꿉니다.
- * - [검색] 을 눌러야 표가 걸러집니다. 값은 화면 안에서만 바뀝니다.
+ * - [검색] 을 눌러야 표가 걸러집니다. ★ 변경: 템플릿 탭 조건은 주소에 남고, 발송 내역 탭 조건은 화면 안에서만 바뀝니다.
  * - 이 화면에서 'use client' 는 이 파일 하나뿐입니다.
  *
  * [정하지 않은 것]
@@ -15,20 +22,27 @@
  *
  * ★ 변경 (2026-12-01, Claude — #58 작은 수정): 설명 블록에 [작동 순서]·[연결점] 을 더하고 줄마다 주석을 채움. 코드는 그대로
  *
- * [작동 순서]
- * 1) 페이지가 임시 템플릿·발송 목록을 넘겨줍니다.
- * 2) useState 로 ① 지금 탭 ② 템플릿 목록(사용 여부를 바꾸면 새 목록) ③ 검색칸에 적는 중인 값(draft) ④ [검색]으로 확정한 값(query) 를 기억합니다.
- * 3) 검색칸을 바꾸면 draft 만 바뀌고, [검색](form 제출)을 눌러야 query 로 옮겨져 표가 걸러집니다.
+ * [작동 순서]  ★ 변경 (2026-12-04)
+ * 1) 페이지가 임시 템플릿·발송 목록과, 주소에서 읽은 템플릿 검색 조건(templateSearch)을 넘겨줍니다.
+ * 2) useState 로 ① 지금 탭 ② 템플릿 목록(사용 여부를 바꾸면 새 목록) ③ 템플릿 검색칸에 적는 중인 값(draft)
+ *    ④ 발송 검색칸에 적는 중인 값(draft) · [검색]으로 확정한 값(query) 를 기억합니다.
+ *    (템플릿의 "확정한 값"은 이제 기억 상자가 아니라 주소 = templateSearch 입니다)
+ * 3) 검색칸을 바꾸면 draft 만 바뀝니다.
+ *    - 템플릿 [검색] → draft 로 새 주소를 만들어 router.push 로 이동 → page.tsx 가 다시 읽어 넘김 → 표가 걸러짐
+ *    - 발송 [검색] → 예전처럼 draft 를 query 로 옮겨 표가 걸러짐 (주소는 그대로)
  * 4) 템플릿 표의 [사용 중지]/[사용] → handleToggleActive 가 그 줄 active 를 뒤집음
+ *    (주소만 바뀌는 이동이라 이 기억 상자는 유지됨 — 새로고침하면 임시 데이터로 돌아가는 것은 예전과 같음)
  *
  * [연결점]
- * - 가져다 쓰는 것: useState, AdminNotificationTemplateTable·AdminNotificationDeliveryTable (organisms),
- *   이름표·모양 (types/admin-notification.ts), SelectField (팀 공용, 쓰기만)
+ * - 가져다 쓰는 것: useState, useRouter (next/navigation — 주소 바꾸기) ★ 변경,
+ *   AdminNotificationTemplateTable·AdminNotificationDeliveryTable (organisms),
+ *   이름표·모양 (types/admin-notification.ts), 템플릿 검색 도우미 (utils/admin-notification-search.ts) ★ 변경,
+ *   SelectField (팀 공용, 쓰기만)
  * - 이 부품을 부르는 곳: src/app/(admin)/notifications/page.tsx
  * - 본보기: templates/AdminFaqsTemplate.tsx (#54)
  *
  * [Client Component]
- * - "use client": 탭·검색값·사용 여부 기억(useState)과 클릭 반응은 브라우저에서만 되므로.
+ * - "use client": 탭·검색값·사용 여부 기억(useState), 주소 바꾸기(useRouter)와 클릭 반응은 브라우저에서만 되므로.  ★ 변경
  * ─────────────────────────────────────────────────────────────
  */
 
@@ -37,6 +51,8 @@
 
 // 기억 상자
 import { useState } from "react";
+// ★ 변경 (2026-12-04): 주소를 바꾸는 길잡이 — Next.js 16 은 next/navigation 의 useRouter (router.push)
+import { useRouter } from "next/navigation";
 // 발송 내역 표, 템플릿 표 (organisms)
 import { AdminNotificationDeliveryTable } from "@/features/admin/components/organisms/AdminNotificationDeliveryTable";
 import { AdminNotificationTemplateTable } from "@/features/admin/components/organisms/AdminNotificationTemplateTable";
@@ -49,6 +65,12 @@ import {
   type AdminNotificationDeliveryStatus,
   type AdminNotificationTemplate,
 } from "@/features/admin/types/admin-notification";
+// ★ 변경 (2026-12-04): 템플릿 검색 도우미 — 조건 → 주소 글자, 조건 → 맞는 템플릿만, 조건의 모양
+import {
+  filterNotificationTemplates,
+  toNotificationTemplateQuery,
+  type AdminNotificationTemplateSearch,
+} from "@/features/admin/utils/admin-notification-search";
 // 팀 공용 선택칸 (검색줄 ▼)
 import SelectField from "@/shared/components/ui/SelectField";
 
@@ -56,17 +78,15 @@ import SelectField from "@/shared/components/ui/SelectField";
 type AdminNotificationsTemplateProps = Readonly<{
   templates: AdminNotificationTemplate[];
   deliveries: AdminNotificationDelivery[];
+  // ★ 변경 (2026-12-04): 주소에서 읽은 템플릿 검색 조건 (page.tsx 가 잘못된 값은 버리고 정리해서 줌)
+  templateSearch: AdminNotificationTemplateSearch;
 }>;
 
 // 탭 두 가지: 알림 템플릿 / 발송 내역
 type Tab = "templates" | "deliveries";
 
-// 템플릿 검색 조건: 유형(""=전체) / 채널 / 사용 여부("yes"·"no", ""=전체)
-type TemplateQuery = Readonly<{
-  typeCode: string;
-  channel: "" | AdminNotificationChannel;
-  active: "" | "yes" | "no";
-}>;
+// ★ 변경 (2026-12-04): 템플릿 검색 조건의 모양(TemplateQuery)은 utils/admin-notification-search.ts 의
+//   AdminNotificationTemplateSearch 로 옮겼습니다 (서버 page.tsx 와 같이 쓰려고). 내용(유형·채널·사용 여부)은 같음
 
 // 발송 검색 조건: 상태 / 채널 / 기간(글자가 들어 있는지) / 수신자(글자가 들어 있는지)
 type DeliveryQuery = Readonly<{
@@ -77,7 +97,7 @@ type DeliveryQuery = Readonly<{
 }>;
 
 // 처음 검색 조건 = 모두 전체(빈 값)
-const emptyTemplateQuery: TemplateQuery = { typeCode: "", channel: "", active: "" };
+// ★ 변경 (2026-12-04): 템플릿의 처음 조건(emptyTemplateQuery)은 지움 — 이제 처음 조건 = 주소의 조건(templateSearch)
 const emptyDeliveryQuery: DeliveryQuery = { status: "", channel: "", period: "", receiver: "" };
 
 // 글자 입력칸 / 칸 이름표 공통 모양
@@ -89,14 +109,31 @@ const labelClassName = "text-label-13 font-bold text-ink";
 export function AdminNotificationsTemplate({
   templates,
   deliveries,
+  templateSearch,
 }: AdminNotificationsTemplateProps) {
+  // ★ 변경 (2026-12-04): 주소를 바꾸는 길잡이 (템플릿 [검색] 에서 router.push 로 새 주소로 이동)
+  const router = useRouter();
   // ① 지금 탭 (처음 = 알림 템플릿)
   const [tab, setTab] = useState<Tab>("templates");
   // ② 템플릿 목록 (사용 여부를 바꾸면 새 목록으로)
   const [templateList, setTemplateList] = useState(templates);
-  // ③ 템플릿 검색칸에 적는 중인 값 / ④ [검색]으로 확정한 값
-  const [templateDraft, setTemplateDraft] = useState(emptyTemplateQuery);
-  const [templateQuery, setTemplateQuery] = useState(emptyTemplateQuery);
+  // ★ 변경 (2026-12-04): ③ 템플릿 검색칸에 적는 중인 값.
+  //   [검색]으로 확정한 값(예전 templateQuery 기억 상자)은 지웠습니다 — 이제 확정한 값 = 주소의 조건(templateSearch)
+  //   처음에는 주소의 조건을 그대로 검색칸에 채움 → 새로고침하거나 같은 주소를 다시 열어도 검색칸이 돌아옴
+  //   (탭을 바꿔도 이 기억 상자는 남아서, [검색] 전에 고르던 값이 예전처럼 유지됨)
+  const [templateDraft, setTemplateDraft] = useState(templateSearch);
+  //   지금 주소의 조건을 글자 하나로 만든 것 (예: "channel=EMAIL") — 주소가 바뀌었는지 알아보는 "표시"로 씀
+  const appliedTemplateQuery = toNotificationTemplateQuery(templateSearch);
+  //   바로 전에 그릴 때의 주소 표시를 기억
+  const [lastAppliedQuery, setLastAppliedQuery] = useState(appliedTemplateQuery);
+  //   주소가 바뀌었으면(검색 · 뒤로 가기 · 앞으로 가기) 검색칸을 새 주소의 조건으로 다시 맞춤.
+  //   React 공식 문서의 "받는 값(props)이 바뀔 때 기억 상자 맞추기" 방식 — useEffect 로 뒤따라 바꾸는 것보다 한 번 덜 그림.
+  //   (처음 만든 방식은 "적을 때의 주소"를 기억했는데, 검색 → 다른 검색 → 뒤로 가기 하면 검색칸만 나중 값으로 남는
+  //    문제가 Orca 확인에서 나와서 이 방식으로 바꿈)
+  if (lastAppliedQuery !== appliedTemplateQuery) {
+    setLastAppliedQuery(appliedTemplateQuery);
+    setTemplateDraft(templateSearch);
+  }
   // 발송 검색칸 적는 중인 값 / 확정한 값
   const [deliveryDraft, setDeliveryDraft] = useState(emptyDeliveryQuery);
   const [deliveryQuery, setDeliveryQuery] = useState(emptyDeliveryQuery);
@@ -112,13 +149,9 @@ export function AdminNotificationsTemplate({
   }
 
   // 표에 보일 템플릿: 확정한 검색 조건에 맞는 것만 (조건이 빈 값이면 그 조건은 건너뜀)
-  const shownTemplates = templateList.filter((item) => {
-    if (templateQuery.typeCode !== "" && item.typeCode !== templateQuery.typeCode) return false;
-    if (templateQuery.channel !== "" && item.channel !== templateQuery.channel) return false;
-    if (templateQuery.active === "yes" && !item.active) return false;
-    if (templateQuery.active === "no" && item.active) return false;
-    return true;
-  });
+  // ★ 변경 (2026-12-04): 확정한 조건 = 주소의 조건(templateSearch). 거르는 규칙은 그대로이고,
+  //   함수만 utils/admin-notification-search.ts 로 옮김. [사용 중지]로 바꾼 목록(templateList)을 거름
+  const shownTemplates = filterNotificationTemplates(templateList, templateSearch);
 
   // 표에 보일 발송: 상태·채널은 같은지, 기간·수신자는 그 글자가 들어 있는지 (includes)
   const shownDeliveries = deliveries.filter((item) => {
@@ -164,12 +197,19 @@ export function AdminNotificationsTemplate({
       {/* 지금 탭에 따라 검색줄 + 표를 바꿔 그림 */}
       {tab === "templates" ? (
         <>
-          {/* 템플릿 검색줄: [검색](submit) 을 누르면 적는 중인 값을 확정 → 표가 걸러짐 */}
+          {/* 템플릿 검색줄: [검색](submit) 을 누르면 적는 중인 값으로 주소를 바꿈 → 표가 걸러짐  ★ 변경 (2026-12-04) */}
           <form
             className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-5"
             onSubmit={(event) => {
+              // 기본 동작(페이지 전체 새로고침)을 막음
               event.preventDefault();
-              setTemplateQuery(templateDraft);
+              // ★ 변경: 적는 중인 값 → 주소 뒤 글자. 모두 "전체"면 "" 가 되어 주소는 /notifications (전체 목록)
+              const query = toNotificationTemplateQuery(templateDraft);
+              // ★ 변경: 새 주소로 이동. 방문 기록에 남아 뒤로 가기가 됨. scroll: false = 화면이 맨 위로 튀지 않게
+              //   주소는 고정 글자 + 검색 도우미가 만든 글자뿐이라, 밖에서 온 주소를 그대로 넣지 않음 (안전)
+              router.push(query === "" ? "/notifications" : `/notifications?${query}`, {
+                scroll: false,
+              });
             }}
           >
             {/* 알림 유형 ▼ (목록에 있는 유형만, 바꾸면 draft 만 바뀜) */}
@@ -199,7 +239,8 @@ export function AdminNotificationsTemplate({
                 onChange={(event) =>
                   setTemplateDraft({
                     ...templateDraft,
-                    channel: event.target.value as TemplateQuery["channel"],
+                    // ★ 변경 (2026-12-04): 모양 이름만 TemplateQuery → AdminNotificationTemplateSearch (도우미 파일로 옮김)
+                    channel: event.target.value as AdminNotificationTemplateSearch["channel"],
                   })
                 }
               >
@@ -222,7 +263,8 @@ export function AdminNotificationsTemplate({
                 onChange={(event) =>
                   setTemplateDraft({
                     ...templateDraft,
-                    active: event.target.value as TemplateQuery["active"],
+                    // ★ 변경 (2026-12-04): 모양 이름만 TemplateQuery → AdminNotificationTemplateSearch
+                    active: event.target.value as AdminNotificationTemplateSearch["active"],
                   })
                 }
               >

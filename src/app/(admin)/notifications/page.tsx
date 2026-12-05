@@ -14,12 +14,19 @@
  *
  * ★ 변경 (2026-12-01, Claude — #58 작은 수정): [작동 순서]·[연결점] 과 줄 주석을 채움. 코드는 그대로
  *
+ * ★ 변경 (2026-12-04, 새 Admin #15 — 알림 템플릿 검색 조건 유지): 주소 뒤 검색 조건(searchParams, 예 ?type=…&channel=EMAIL)을
+ *   await 로 꺼내 utils/admin-notification-search.ts 의 parseNotificationTemplateSearch 로 정리한 뒤 묶음 부품에 넘깁니다.
+ *   Next.js 16 에서 searchParams 는 Promise 입니다 (다른 관리자 목록 화면과 같은 방식).
+ *   잘못된 값은 그 조건만 버리고("전체"), 발송 내역 탭의 검색 값은 주소에서 읽지 않습니다.
+ *
  * [작동 순서]
  * 1) 사이드바 "알림 관리" → 루트 틀 → 관리자 틀(사이드바 강조) → 이 파일
  * 2) 임시 템플릿 5줄·발송 6줄을 묶음 부품에 넘김. 탭 제목 "알림 관리 | NIRVANA"
+ *    ★ 변경: + 주소에서 읽은 템플릿 검색 조건(templateSearch)도 함께 넘김 → 새로고침해도 검색칸 · 표가 돌아옴
  *
  * [연결점]
- * - 가져다 쓰는 것: AdminNotificationsTemplate (templates), adminNotificationTemplates·adminNotificationDeliveries (data — 임시)
+ * - 가져다 쓰는 것: AdminNotificationsTemplate (templates), adminNotificationTemplates·adminNotificationDeliveries (data — 임시),
+ *   parseNotificationTemplateSearch (utils/admin-notification-search.ts) ★ 변경
  * - 이 파일을 부르는 것: Next.js (주소 /notifications)
  * - 본보기: src/app/(admin)/policies/page.tsx (#56)
  * ─────────────────────────────────────────────────────────────
@@ -34,6 +41,15 @@ import {
   adminNotificationDeliveries,
   adminNotificationTemplates,
 } from "@/features/admin/data/admin-notifications";
+// ★ 변경 (2026-12-04): 주소의 템플릿 검색 조건 정리 도우미
+import { parseNotificationTemplateSearch } from "@/features/admin/utils/admin-notification-search";
+// ★ 변경 (2026-12-04): 주소 뒤 검색 조건의 모양 (모양만 쓰므로 import type)
+import type { AdminSearchParams } from "@/features/admin/utils/admin-search-params";
+
+// ★ 변경 (2026-12-04): Next.js 가 넘겨주는 값 — 주소 뒤 검색 조건 (Promise)
+type PageProps = Readonly<{
+  searchParams: Promise<AdminSearchParams>;
+}>;
 
 // 탭 제목: "알림 관리 | NIRVANA"
 export const metadata: Metadata = {
@@ -52,16 +68,25 @@ const ruleNotes = [
 ];
 
 // 이 주소의 화면
-export default function AdminNotificationsPage() {
+// ★ 변경 (2026-12-04): async — searchParams(Promise)를 await 로 꺼내기 위해
+export default async function AdminNotificationsPage({ searchParams }: PageProps) {
+  // ★ 변경: 주소의 템플릿 검색 조건 → 정리된 조건 (임시 템플릿에 있는 유형 · 채널 3가지 · yes/no 만, 나머지는 "전체")
+  const templateSearch = parseNotificationTemplateSearch(
+    await searchParams,
+    adminNotificationTemplates,
+  );
+
   return (
     // 본문: 여백 32px, 위에서 아래로(사이 24px)
     <main className="flex flex-col gap-6 p-8">
       {/* 페이지 큰 제목 (Figma 글자 "알림 관리") */}
       <h1 className="text-display-30 font-bold text-ink">알림 관리</h1>
       {/* 탭(알림 템플릿·발송 내역) + 검색줄 + 표 */}
+      {/* ★ 변경 (2026-12-04): templateSearch = 주소에서 읽은 템플릿 검색 조건 (검색칸에 다시 채우고 표를 거름) */}
       <AdminNotificationsTemplate
         templates={adminNotificationTemplates}
         deliveries={adminNotificationDeliveries}
+        templateSearch={templateSearch}
       />
       {/* 규칙 안내 */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">
