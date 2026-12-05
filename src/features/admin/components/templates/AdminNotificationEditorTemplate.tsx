@@ -9,6 +9,9 @@
  * - [미리보기] 는 아래 카드를 열고 닫습니다.
  * - [저장] 은 비어 있으면 빨간 안내, 다 채우면 "저장되지 않습니다" 안내만 합니다.
  * - [취소] 는 알림 관리 목록으로 갑니다.
+ * - ★ 변경 (2026-12-05, 새 Admin #38): 입력이 처음 값과 달라졌으면, 탭 닫기 · 새로고침 · [취소] · 메뉴 이동 전에
+ *   "저장하지 않은 내용이 있어요" 확인을 받습니다 (utils/use-unsaved-changes-warning.ts). 서버 저장이 없어
+ *   [저장]을 눌러도 경고는 남습니다 — 저장 API 를 연결할 때 저장 성공 뒤 경고를 끄도록 바꿉니다
  * - 이 화면에서 'use client' 는 이 파일 하나뿐입니다.
  *
  * ★ 변경 (2026-12-01, Claude — #58 작은 수정): 설명 블록에 [작동 순서]·[연결점] 을 더하고 줄마다 주석을 채움. 코드는 그대로
@@ -44,6 +47,8 @@ import {
   type AdminNotificationFormValues,
   type AdminNotificationTemplate,
 } from "@/features/admin/types/admin-notification";
+// ★ 변경 (2026-12-05, 새 Admin #38): 저장하지 않고 나갈 때 경고 도우미
+import { useUnsavedChangesWarning } from "@/features/admin/utils/use-unsaved-changes-warning";
 
 // 받는 값: template = 수정할 템플릿 (등록일 때는 안 넘김)
 type AdminNotificationEditorTemplateProps = Readonly<{
@@ -80,6 +85,12 @@ export function AdminNotificationEditorTemplate({
 }: AdminNotificationEditorTemplateProps) {
   // 입력값 상자. useState(함수): 처음 한 번만 createInitialValues 를 실행
   const [values, setValues] = useState(() => createInitialValues(template));
+  // ★ 변경 (2026-12-05, 새 Admin #38): 처음 값을 따로 기억 (비교 기준 — 한 번 만든 뒤 바뀌지 않음)
+  const [initialValues] = useState(() => createInitialValues(template));
+  // ★ 변경: 칸 값을 글자로 바꿔 처음 값과 비교 → 하나라도 다르면 "저장하지 않은 변경 있음"
+  const hasUnsavedChanges = JSON.stringify(values) !== JSON.stringify(initialValues);
+  // ★ 변경: 변경이 있을 때만 나가기 전에 확인 (탭 닫기 · 새로고침 · [취소] · 메뉴)
+  useUnsavedChangesWarning(hasUnsavedChanges);
   // 미리보기 카드가 열려 있는지 / 안내 글 (없으면 null)
   const [previewOpen, setPreviewOpen] = useState(false);
   const [message, setMessage] = useState<EditorMessage | null>(null);
