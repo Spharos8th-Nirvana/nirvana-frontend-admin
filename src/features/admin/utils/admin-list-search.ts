@@ -4,6 +4,8 @@
  * 화면: 관리자 목록 화면 7곳의 검색줄 → 표
  *       운영자 신청(/operators) · 등록 사찰(/operators/temples) · 프로그램(/programs)
  *       예약(/bookings) · 결제·환불(/payments) · 신고(/reports) · 공지(/notices)
+ * ★ 옮김 (2026-12-04, 새 Admin #30): 원본 저장소 #78 (커밋 c7ffd3a) 의 변경을 그대로 옮김. 주소만 /admin/system → /system
+ *       ★ 변경 (2026-12-03, 시스템 화면 주소 검색): + 시스템 관리 처리 이력(/system) — 화면 안에서만 거르던 것을 다른 화면과 같은 주소 방식으로
  * ─────────────────────────────────────────────────────────────
  *
  * [이 파일은 무엇인가]
@@ -66,6 +68,11 @@ import {
   type AdminReportTarget,
 } from "@/features/admin/types/admin-report";
 import { adminNoticeStatusLabels, type AdminNotice } from "@/features/admin/types/admin-notice";
+// ★ 변경 (2026-12-03, 시스템 화면 주소 검색): 처리 이력 구분 이름표와 모양
+import {
+  adminHistoryKindLabels,
+  type AdminProcessHistory,
+} from "@/features/admin/types/admin-system-history";
 
 // 이름표 목록(Record)의 코드만 꺼내기: { PAID: "결제 완료", … } → ["PAID", …]
 const codesOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
@@ -255,4 +262,28 @@ export function filterNotices(rows: AdminNotice[], s: AdminNoticeSearch) {
     // 검색어: 공지 제목
     return hasText(s.keyword, row.title);
   });
+}
+
+// ───────── 시스템 관리 처리 이력 (/system) ─────────
+// ★ 변경 (2026-12-03, 시스템 화면 주소 검색)
+// 예전에는 templates/AdminSystemTemplate.tsx 안에서 useState 로 걸렀습니다. 거르는 규칙은 그대로 옮김:
+//   구분: 같은지 / 기간: 일시의 날짜가 시작일 이상·끝일 이하인지 / 대상 ID: 그 글자가 들어 있는지(대소문자 무시)
+export type AdminHistorySearch = ReturnType<typeof parseHistorySearch>;
+export function parseHistorySearch(params: AdminSearchParams) {
+  return {
+    kind: pickParam(params, "kind", codesOf(adminHistoryKindLabels)),
+    from: readDate(params, "from"),
+    to: readDate(params, "to"),
+    target: readParam(params, "target"),
+  };
+}
+export function filterHistories(rows: AdminProcessHistory[], s: AdminHistorySearch) {
+  return rows.filter(
+    (row) =>
+      (s.kind === "" || row.kind === s.kind) &&
+      // 기간: 일시 "2026.11.30 16:42" 의 날짜 부분으로
+      inRange(row.occurredAt, s.from, s.to) &&
+      // 대상 ID: bk-1042 로 찾아도 BK-1042 가 나옴
+      hasText(s.target, row.targetId),
+  );
 }
