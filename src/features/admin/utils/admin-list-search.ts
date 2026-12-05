@@ -24,6 +24,7 @@
  * [연결점]
  * - 가져다 쓰는 것: utils/admin-search-params.ts (readParam · pickParam · hasText), 각 화면 types
  * - 이 파일을 쓰는 곳: 위 7개 화면의 page.tsx 와 검색줄(molecules/*SearchBar.tsx — 모양만 import type)
+ * - ★ 변경 (2026-12-04, Admin #10): 공지 noticeSearchSuffix 추가 — 공지 목록 · 작성 · 수정 page.tsx 가 씀 (목록 복귀 때 검색 조건 유지)
  *
  * [Server / Client]
  * - 'use client' 없음. 함수만 있어 서버(page.tsx)에서 부릅니다.
@@ -231,6 +232,19 @@ export function parseNoticeSearch(params: AdminSearchParams) {
     pinned: pickParam(params, "pinned", ["PINNED", "NOT_PINNED"] as const),
   };
 }
+
+/** 작성·수정 화면을 오갈 때 적용된 공지 검색 조건을 유지합니다. */
+// ★ 변경 (2026-12-04, Admin #10 — 목록 복귀 때 검색 조건 유지):
+//   정리된 공지 검색 조건 → 주소 뒤에 붙일 글자 "?keyword=…&status=…&pinned=…" 를 만듭니다.
+//   목록 → 작성/수정 → [취소]·위치 링크로 돌아올 때 이 글자를 붙여, 다시 검색하지 않아도 같은 목록이 보이게 합니다.
+//   parse 를 거친 값만 받으므로 상태·고정은 정해진 코드만 들어오고, 검색어는 URLSearchParams 가 주소용 글자로 바꿔 줍니다.
+export function noticeSearchSuffix(search: AdminNoticeSearch) {
+  // 빈 조건("" = 전체)은 빼고 남은 조건만 주소 조건으로 (빈 칸까지 붙이면 주소가 지저분해짐)
+  const query = new URLSearchParams(Object.entries(search).filter(([, value]) => value !== ""));
+  // 조건이 하나라도 있으면 "?…", 없으면 빈 글자 → /notices 그대로
+  return query.size ? `?${query}` : "";
+}
+
 export function filterNotices(rows: AdminNotice[], s: AdminNoticeSearch) {
   return rows.filter((row) => {
     if (s.status === "HIDDEN" && !row.hidden) return false;

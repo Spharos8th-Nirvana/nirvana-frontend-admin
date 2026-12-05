@@ -9,6 +9,7 @@
  *   표는 [상단 고정]/[고정 해제]가 눌리면 알리기만 합니다.
  * - 고정된 공지가 표 맨 위에 오도록 정렬합니다. (Figma: 고정 공지가 위, 메모 "고정 공지는 목록 맨 위에도 노출")
  * - 바뀐 고정은 화면 안에서만 기억합니다 (새로고침하면 처음으로). 저장 없음 — API 확정 후
+ * - ★ 변경 (2026-12-04, Admin #10): 페이지가 만든 검색 조건 글자(searchSuffix)를 표에 그대로 건네줍니다. (작성·수정 링크에 붙음 — 기억하지 않고 전달만)
  *
  * [정하지 않은 것 — 팀 결정 필요 (Figma 메모)]
  * - 고정 개수 제한: DDL boardTypes.maxPinCount(기본 5, 0~10)가 있지만 Figma 는 "제한 여부는 팀 결정 필요" → 지금은 제한하지 않음
@@ -43,10 +44,12 @@ import { AdminNoticeTable } from "@/features/admin/components/organisms/AdminNot
 // 받는 값: notices = 공지 목록
 type AdminNoticesTemplateProps = Readonly<{
   notices: AdminNotice[];
+  // ★ 변경 (2026-12-04, Admin #10): 지금 검색 조건을 주소 뒤 글자로 ("?keyword=…" 또는 "") — 표에 그대로 넘김
+  searchSuffix: string;
 }>;
 
 // 이름 붙여 내보내기
-export function AdminNoticesTemplate({ notices }: AdminNoticesTemplateProps) {
+export function AdminNoticesTemplate({ notices, searchSuffix }: AdminNoticesTemplateProps) {
   // 공지 목록을 기억 (고정을 바꾸면 이 목록을 새로 만들어 넣음)
   const [noticeList, setNoticeList] = useState<AdminNotice[]>(notices);
 
@@ -72,5 +75,12 @@ export function AdminNoticesTemplate({ notices }: AdminNoticesTemplateProps) {
   });
 
   // 표 하나만 그림
-  return <AdminNoticeTable notices={sortedNotices} onTogglePin={handleTogglePin} />;
+  // ★ 변경 (2026-12-04, Admin #10): searchSuffix 를 표에 전달 (작성·수정 링크 주소 뒤에 붙음)
+  return (
+    <AdminNoticeTable
+      notices={sortedNotices}
+      searchSuffix={searchSuffix}
+      onTogglePin={handleTogglePin}
+    />
+  );
 }
