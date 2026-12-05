@@ -15,7 +15,8 @@
  * - 입력칸: 쓰는 대로 바뀜 / 이미지: 고르면 미리 보기, 대표 지정·빼기
  * - [미리보기]: 누르면 아래에 미리보기 카드가 열리고 다시 누르면 닫힘
  * - [등록]/[수정]: 빠진 칸이 있으면 빨간 글자로 알려 주고, 모두 채웠으면 "아직 저장되지 않습니다" 안내를 보여 줌
- * - [취소]: 공지 관리 목록(/notices)으로 돌아감
+ * - [취소]: 공지 관리 목록으로 돌아가며 이전 검색 조건을 유지
+ *   ★ 변경 (2026-12-04, Admin #10): 전에는 늘 "/notices"(전체 목록). 이제 페이지가 넘긴 listHref(검색 조건을 지닌 목록 주소)로 갑니다.
  *
  * [빠진 칸 검사 — DDL 규칙에 맞춤]
  * - 제목: 비면 안 됨 (DDL posts.title NOT NULL) / 내용: 비면 안 됨 (DDL posts.content NOT NULL)
@@ -67,6 +68,8 @@ import { AdminNoticePreview } from "@/features/admin/components/organisms/AdminN
 
 // 이 부품이 받는 값: notice = 수정할 공지 (새로 쓸 때는 안 넘김)
 type AdminNoticeEditorTemplateProps = Readonly<{
+  // ★ 변경 (2026-12-04, Admin #10): [취소]가 돌아갈 목록 주소 (예 "/notices?keyword=환불", 조건이 없으면 "/notices")
+  listHref: string;
   notice?: AdminNotice;
 }>;
 
@@ -120,7 +123,7 @@ function createInitialValues(notice?: AdminNotice): AdminNoticeFormValues {
 }
 
 // 이름 붙여 내보내기
-export function AdminNoticeEditorTemplate({ notice }: AdminNoticeEditorTemplateProps) {
+export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEditorTemplateProps) {
   // 수정 화면인지 (notice 가 있으면 수정)
   const isEdit = notice !== undefined;
   // 입력값 상자를 기억. useState(함수): 처음 한 번만 createInitialValues 를 실행해 처음 값으로 씀
@@ -242,7 +245,8 @@ export function AdminNoticeEditorTemplate({ notice }: AdminNoticeEditorTemplateP
 
           {/* 취소: 목록으로. 글자색·테두리는 바깥 span 에 (링크는 색을 물려받음), 누르는 면은 Link 가 꽉 채움 */}
           <span className="rounded-md border border-border bg-white text-ink hover:bg-subtle">
-            <Link href="/notices" className="block px-4 py-2.5 text-label-13 font-bold">
+            {/* ★ 변경 (2026-12-04, Admin #10): "/notices" → listHref (같은 검색 결과의 목록으로 돌아감) */}
+            <Link href={listHref} className="block px-4 py-2.5 text-label-13 font-bold">
               취소
             </Link>
           </span>

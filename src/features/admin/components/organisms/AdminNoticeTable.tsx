@@ -20,6 +20,9 @@
  * - 새 탭인 이유: Figma 그림 이름이 "9-1. 공지 작성·수정 (새 탭)" 이기 때문입니다. (판단 — 같은 탭에서 열지는 팀 확인 필요)
  * - 링크는 글자색을 직접 받지 못해서(팀 globals.css 의 `a { color: inherit }`), 색은 바깥 <div>/<span> 이 주고 링크는 물려받습니다.
  *
+ * ★ 변경 (2026-12-04, Admin #10 — 목록 복귀 때 검색 조건 유지): 두 링크 주소 끝에 지금 검색 조건(searchSuffix, 예 "?keyword=환불")을 붙입니다.
+ *   작성·수정 화면이 그 조건을 받아, [취소]·위치 링크로 같은 검색 결과의 목록에 돌아오게 하려는 것입니다. 조건이 없으면 "" 라서 주소는 그대로.
+ *
  * [작동 순서]
  * 1) 묶음 부품이 공지 목록(고정이 앞)과 "고정을 바꾸면 부를 함수"를 넘겨줍니다.
  * 2) .map() 으로 줄을 그림. 고정 종료일: 고정 아니면 "-", 고정인데 날짜 없으면 "계속"
@@ -50,6 +53,8 @@ import SelectField from "@/shared/components/ui/SelectField";
 // 받는 값: 공지 목록 / 고정을 바꾸면 부를 함수
 type AdminNoticeTableProps = Readonly<{
   notices: AdminNotice[];
+  // ★ 변경 (2026-12-04, Admin #10): 지금 검색 조건을 주소 뒤 글자로 ("?keyword=…" 또는 "") — 작성·수정 링크에 붙임
+  searchSuffix: string;
   onTogglePin: (notice: AdminNotice) => void;
 }>;
 
@@ -67,7 +72,7 @@ const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40";
 
 // 이름 붙여 내보내기
-export function AdminNoticeTable({ notices, onTogglePin }: AdminNoticeTableProps) {
+export function AdminNoticeTable({ notices, searchSuffix, onTogglePin }: AdminNoticeTableProps) {
   return (
     // 흰 카드 상자 + 영역 이름
     <section
@@ -83,8 +88,9 @@ export function AdminNoticeTable({ notices, onTogglePin }: AdminNoticeTableProps
         {/* 바깥 div 가 배경·글자색(흰색)을 주고, Link 는 색을 물려받으며 누르는 면을 꽉 채움 */}
         {/* target="_blank": 새 탭, rel="noopener noreferrer": 새 탭이 이 탭을 조종하지 못하게 하는 안전 설정 */}
         <div className="rounded-md bg-primary text-white hover:bg-primary-hover">
+          {/* ★ 변경 (2026-12-04, Admin #10): "/notices/new" 뒤에 검색 조건을 붙임 → 작성 화면의 [취소]가 같은 목록으로 돌아옴 */}
           <Link
-            href="/notices/new"
+            href={`/notices/new${searchSuffix}`}
             target="_blank"
             rel="noopener noreferrer"
             className="block px-4 py-2 text-label-13 font-bold"
@@ -158,8 +164,9 @@ export function AdminNoticeTable({ notices, onTogglePin }: AdminNoticeTableProps
                     {/* ★ 변경: 눌리지 않던 [수정] 버튼 → 새 탭에서 이 공지의 수정 화면을 여는 링크 (주소에 공지 id 가 들어감) */}
                     {/* 바깥 span 이 테두리·글자색을 주고 Link 는 물려받음 */}
                     <span className="rounded-md border border-border text-ink hover:bg-subtle">
+                      {/* ★ 변경 (2026-12-04, Admin #10): 수정 주소 뒤에 검색 조건을 붙임 → 수정 화면의 [취소]·위치 링크가 같은 목록으로 */}
                       <Link
-                        href={`/notices/${notice.id}/edit`}
+                        href={`/notices/${notice.id}/edit${searchSuffix}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="block px-3 py-1.5 text-label-12 whitespace-nowrap"

@@ -2,6 +2,10 @@
  * ─────────────────────────────────────────────────────────────
  * 파일: src/app/(admin)/notices/[id]/edit/page.tsx
  * 화면: 관리자 공지 수정 (브라우저 주소 /notices/공지번호/edit, 예: /notices/notice-005/edit)
+ *
+ * ★ 변경 (2026-12-04, Admin #10 — 목록 복귀 때 검색 조건 유지): 목록에서 넘어온 검색 조건(?keyword=…&status=…&pinned=…)을
+ *   받아 "돌아갈 목록 주소"(listHref)를 만듭니다. 위치 줄의 "공지 관리"와 [취소]가 그 주소로 가서 같은 검색 결과가 보입니다.
+ *   조건 없이 직접 열면 listHref = /notices (전체 목록). 모르는 값은 parseNoticeSearch 가 버립니다.
  * ─────────────────────────────────────────────────────────────
  *
  * [이 파일은 무엇인가]
@@ -45,6 +49,10 @@ import { AdminBreadcrumb } from "@/features/admin/components/molecules/AdminBrea
 import { AdminNoticeEditorTemplate } from "@/features/admin/components/templates/AdminNoticeEditorTemplate";
 // 임시 공지 8개
 import { adminNotices } from "@/features/admin/data/admin-notices";
+// ★ 변경 (2026-12-04, Admin #10): 주소의 공지 검색 조건 정리(parse) + 주소 뒤 글자로 바꾸기(suffix)
+import { noticeSearchSuffix, parseNoticeSearch } from "@/features/admin/utils/admin-list-search";
+// ★ 변경 (2026-12-04, Admin #10): 주소 조건의 모양 (모양만 쓰므로 import type)
+import type { AdminSearchParams } from "@/features/admin/utils/admin-search-params";
 
 // 브라우저 탭 제목: "공지 수정 | NIRVANA"
 export const metadata: Metadata = {
@@ -54,16 +62,24 @@ export const metadata: Metadata = {
 // 이 페이지가 받는 값: params = 주소의 [id] 자리 글자가 담긴 약속(Promise)
 type AdminNoticeEditPageProps = Readonly<{
   params: Promise<{ id: string }>;
+  // ★ 변경 (2026-12-04, Admin #10): searchParams = 주소 뒤 검색 조건이 담긴 약속(Promise) — 목록에서 넘어온 조건
+  searchParams: Promise<AdminSearchParams>;
 }>;
 
 // 이 주소의 화면. 이름 = Admin + 화면 이름 + Page. async: 아래에서 await 를 쓰려고
-export default async function AdminNoticeEditPage({ params }: AdminNoticeEditPageProps) {
+export default async function AdminNoticeEditPage({
+  params,
+  searchParams,
+}: AdminNoticeEditPageProps) {
   // 주소의 [id] 자리 글자를 꺼냄 (예: "notice-005")
   const { id } = await params;
   // 임시 데이터에서 같은 id 의 공지 찾기 (없으면 undefined)
   const notice = adminNotices.find((item) => item.id === id);
   // 없는 번호면 404 화면
   if (notice === undefined) notFound();
+
+  // ★ 변경 (2026-12-04, Admin #10): 돌아갈 목록 주소 — 예 "/notices?status=PUBLISHED", 조건이 없으면 "/notices"
+  const listHref = `/notices${noticeSearchSuffix(parseNoticeSearch(await searchParams))}`;
 
   return (
     // 본문: 안쪽 여백 32px, 위에서 아래로(사이 24px) — 다른 관리자 화면과 같음
@@ -72,7 +88,8 @@ export default async function AdminNoticeEditPage({ params }: AdminNoticeEditPag
       <AdminBreadcrumb
         items={[
           { label: "관리자", href: "/" },
-          { label: "공지 관리", href: "/notices" },
+          // ★ 변경 (2026-12-04, Admin #10): "/notices" → listHref (검색 조건을 지닌 목록으로)
+          { label: "공지 관리", href: listHref },
           { label: "공지 수정" },
         ]}
       />
@@ -81,7 +98,8 @@ export default async function AdminNoticeEditPage({ params }: AdminNoticeEditPag
       <h1 className="text-display-30 font-bold text-ink">공지 수정</h1>
 
       {/* 입력 묶음: 찾은 공지를 넘김 = 칸이 그 값으로 채워짐 */}
-      <AdminNoticeEditorTemplate notice={notice} />
+      {/* ★ 변경 (2026-12-04, Admin #10): listHref — [취소]가 돌아갈 목록 주소 */}
+      <AdminNoticeEditorTemplate listHref={listHref} notice={notice} />
     </main>
   );
 }
