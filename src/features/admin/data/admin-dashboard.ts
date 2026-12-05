@@ -109,16 +109,19 @@ export const adminDashboardPendingItems: AdminDashboardPendingItem[] = [
   {
     label: "사찰 운영자 신청 대기",
     count: adminOperatorApplications.filter((item) => item.status === "PENDING").length,
-    href: "/operators",
+    // ★ 변경 (2026-12-05, 새 Admin #42): [보기] → 신청 대기만 걸러진 목록 (운영자 신청 검색 조건 status)
+    href: "/operators?status=PENDING",
   },
   {
     label: "입금 대기 예약",
     count: adminPayments.filter((payment) => payment.status === "AWAITING_DEPOSIT").length,
-    href: "/payments",
+    // ★ 변경 (2026-12-05, 새 Admin #42): [보기] → 입금 대기만 걸러진 목록
+    href: "/payments?status=AWAITING_DEPOSIT",
   },
   {
     label: "신고로 숨김된 콘텐츠 (최근 7일)",
     count: adminDashboardRecentHidden.length,
-    href: "/reports",
+    // ★ 변경 (2026-12-05, 새 Admin #42): [보기] → 숨김 상태만 걸러진 목록 (최근 7일 기간은 기준일이 임시라 상태만 거름)
+    href: "/reports?status=HIDDEN",
   },
 ];
