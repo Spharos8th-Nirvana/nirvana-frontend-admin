@@ -1,7 +1,7 @@
 /**
  * ─────────────────────────────────────────────────────────────
  * 파일: src/features/admin/utils/use-unsaved-changes-warning.ts
- * 화면: 관리자 편집 화면 (FAQ 등록·수정, 알림 템플릿 등록·수정) 에서 "저장하지 않고 나가기" 막기
+ * 화면: 관리자 편집 화면 (공지 · FAQ · 알림 템플릿 등록·수정) 에서 "저장하지 않고 나가기" 막기
  * ─────────────────────────────────────────────────────────────
  *
  * ★ 새 파일 (2026-12-05, 새 Admin #38 — 편집 화면 나갈 때 경고)
@@ -25,8 +25,8 @@
  * 3) 거짓이 되거나 화면을 떠나면 그 귀를 뗍니다 (useEffect 의 정리 함수)
  *
  * [연결점]
- * - 이 파일을 쓰는 곳: templates/AdminFaqEditorTemplate.tsx, templates/AdminNotificationEditorTemplate.tsx
- * - 공지 편집(templates/AdminNoticeEditorTemplate.tsx)은 PR #28 과 같은 파일이라, #28 병합 뒤 같은 방식으로 붙일 예정
+ * - 이 파일을 쓰는 곳: templates/AdminFaqEditorTemplate.tsx, templates/AdminNotificationEditorTemplate.tsx,
+ *   templates/AdminNoticeEditorTemplate.tsx (★ 변경 2026-12-05: PR #28 병합 뒤 공지 편집에도 붙임)
  *
  * [Server / Client]
  * - 'use client' 표시는 없지만, useEffect 와 window 를 쓰므로 Client Component(편집 부품) 안에서만 부릅니다.
