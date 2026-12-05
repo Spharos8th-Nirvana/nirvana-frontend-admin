@@ -22,15 +22,20 @@
  * - 미리 보기 칸을 누르면 그 이미지가 대표(맨 앞)가 됩니다.
  * - 미리 보기 칸 오른쪽 위 [×] 를 누르면 그 이미지를 뺍니다.
  * - 칸은 이미지가 3장 이하여도 빈 칸 3개를 보여 줍니다. (Figma 모양)
+ * - ★ 변경 (2026-12-05, 새 Admin #40 — 사진 1장 5MB · 최대 10장):
+ *   · 5MB 를 넘는 사진은 빼고, 남은 자리(10장 − 지금 장수)만큼만 더합니다. 뺀 사진이 있으면 칸 아래에 이유를 알려 줍니다.
+ *   · 10장이 차면 고르기 상자를 누를 수 없게 하고 이유를 보여 줍니다. 사진을 지우면 다시 더할 수 있습니다.
  *
  * [값의 출처]
  * - 이미지 한 장의 모양: types/admin-notice-form.ts (AdminNoticeFormImage)
  * - DDL: 서버에 올라간 이미지의 번호는 postMedia, 대표는 posts.thumbnailMediaUuid. 업로드 API 가 없어서 지금은 미리 보기만 (⚠️ 팀 확인 필요)
- * - 한 번에 올릴 수 있는 장 수·용량 제한은 Figma·DDL 에 없어서 두지 않았습니다. (팀 확인 필요)
+ * - ★ 변경 (2026-12-05, 새 Admin #40 — 사진 1장 5MB · 최대 10장): 장 수·용량 제한은 Figma·DDL 에 없어, 담당자(오태훈) 결정으로 1장 5MB · 최대 10장을 둡니다.
+ *   이 검사는 화면 도우미일 뿐이고 최종 검사는 서버가 합니다 (AGENTS.md). 서버 한도는 업로드 API 확정 때 팀 확인 필요
  *
  * [작동 순서]
  * 1) 묶음 부품이 이미지 목록(images)과 세 개의 "부를 함수"를 넘겨줍니다.
  * 2) 파일을 고르면(onChange) 또는 놓으면(onDrop) 그림 파일만 골라 onAddFiles(파일 목록) 으로 알립니다.
+ *    ★ 변경: 그 전에 handleFiles 가 5MB · 10장 기준으로 걸러, 통과한 파일만 알리고 뺀 이유는 limitMessage 에 기억합니다.
  * 3) 작은 칸을 누르면 onSelectCover(id), [×] 를 누르면 onRemove(id) 로 알립니다.
  *
  * [연결점]
@@ -39,9 +44,12 @@
  *
  * [Server / Client]
  * - 'use client' 는 없지만, 함수를 받아서 Client Component(묶음 부품) 안에서만 씁니다.
+ *   ★ 변경: 안내 글을 기억하는 useState 도 쓰므로 계속 Client Component 안에서만 씁니다.
  * ─────────────────────────────────────────────────────────────
  */
 
+// ★ 변경 (2026-12-05, 새 Admin #40 — 사진 1장 5MB · 최대 10장): 뺀 사진 안내 글을 기억하는 상자
+import { useState } from "react";
 // 이미지 한 장의 모양
 import type { AdminNoticeFormImage } from "@/features/admin/types/admin-notice-form";
 
@@ -55,6 +63,10 @@ type AdminNoticeImageFieldProps = Readonly<{
 
 // 빈 칸을 포함해 최소 몇 칸을 보여 줄지 (Figma: 대표 / 2 / 3)
 const MIN_SLOT_COUNT = 3;
+// ★ 변경 (2026-12-05, 새 Admin #40 — 사진 1장 5MB · 최대 10장): 사진 한 장의 최대 크기 (5MB = 5 × 1024 × 1024 바이트)
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+// ★ 변경: 한 공지에 붙일 수 있는 최대 장 수
+const MAX_IMAGE_COUNT = 10;
 
 // 이름 붙여 내보내기
 export function AdminNoticeImageField({
@@ -67,6 +79,29 @@ export function AdminNoticeImageField({
   const slotCount = Math.max(MIN_SLOT_COUNT, images.length);
   // 0, 1, 2, … 번호 목록 (칸마다 .map() 으로 그리려고 만듦)
   const slotIndexes = Array.from({ length: slotCount }, (_, index) => index);
+  // ★ 변경 (2026-12-05, 새 Admin #40 — 사진 1장 5MB · 최대 10장): 뺀 사진이 있을 때 보여 줄 안내 글 (없으면 빈 글자)
+  const [limitMessage, setLimitMessage] = useState("");
+  // ★ 변경: 10장이 다 찼는지 (차면 고르기 상자를 막음)
+  const isFull = images.length >= MAX_IMAGE_COUNT;
+
+  // ★ 변경: 고르거나 놓은 파일을 5MB · 10장 기준으로 거른 뒤, 통과한 파일만 위에 알림
+  function handleFiles(files: File[]) {
+    // 5MB 를 넘는 사진 / 크기가 괜찮은 사진으로 나눔
+    const tooLarge = files.filter((file) => file.size > MAX_FILE_SIZE);
+    const sizeOk = files.filter((file) => file.size <= MAX_FILE_SIZE);
+    // 남은 자리 수 (음수가 되지 않게 0 아래로는 안 내려감)
+    const remaining = Math.max(0, MAX_IMAGE_COUNT - images.length);
+    // 남은 자리만큼만 앞에서부터 받음, 나머지는 장 수 초과
+    const accepted = sizeOk.slice(0, remaining);
+    const overCount = sizeOk.length - accepted.length;
+    // 통과한 사진이 있으면 위(묶음 부품)에 알림
+    if (accepted.length > 0) onAddFiles(accepted);
+    // 뺀 이유를 글로 모음 (없으면 빈 글자 → 안내가 사라짐)
+    const reasons: string[] = [];
+    if (tooLarge.length > 0) reasons.push(`5MB를 넘는 사진 ${tooLarge.length}장`);
+    if (overCount > 0) reasons.push(`최대 ${MAX_IMAGE_COUNT}장을 넘는 사진 ${overCount}장`);
+    setLimitMessage(reasons.length > 0 ? `${reasons.join("과 ")}은 추가하지 않았어요.` : "");
+  }
 
   return (
     // 이름표 + 상자 + 칸들을 위에서 아래로, 사이 12px. fieldset/legend: 화면 읽기 프로그램이 한 묶음으로 읽음
@@ -87,12 +122,21 @@ export function AdminNoticeImageField({
             file.type.startsWith("image/"),
           );
           // 그림 파일이 하나라도 있을 때만 알림
-          if (files.length > 0) onAddFiles(files);
+          // ★ 변경: 10장이 찼으면 놓아도 받지 않음 / 그림 파일이 있으면 5MB · 10장 검사로
+          if (isFull) return;
+          if (files.length > 0) handleFiles(files);
         }}
         // flex 가운데 정렬, 높이 112px, 회색 바탕 + 점선 테두리 (Figma 의 회색 상자). focus-within: 안의 입력이 포커스되면 테두리 진하게
-        className="flex h-28 cursor-pointer items-center justify-center rounded-md border border-dashed border-border bg-subtle px-4 text-center text-label-13 text-muted focus-within:border-primary hover:border-primary"
+        // ★ 변경: 10장이 차면 흐리게 + 손가락 모양 대신 금지 모양, 안내 글과 연결 (화면 읽기 프로그램)
+        aria-describedby="admin-notice-image-limit"
+        className={`flex h-28 items-center justify-center rounded-md border border-dashed border-border bg-subtle px-4 text-center text-label-13 text-muted focus-within:border-primary ${
+          isFull ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:border-primary"
+        }`}
       >
-        이미지를 끌어다 놓거나 선택 (여러 장 가능)
+        {/* ★ 변경: 10장이 차면 안내 글을 바꿈 */}
+        {isFull
+          ? `사진은 최대 ${MAX_IMAGE_COUNT}장까지예요. 하나를 빼면 다시 추가할 수 있어요`
+          : "이미지를 끌어다 놓거나 선택 (여러 장 가능, 1장 5MB · 최대 10장)"}
         {/* 실제 파일 고르기 칸. sr-only = 눈에는 안 보이지만 키보드·화면 읽기 프로그램은 사용 가능 */}
         {/* accept="image/*": 그림 파일만, multiple: 여러 장 */}
         <input
@@ -100,11 +144,14 @@ export function AdminNoticeImageField({
           type="file"
           accept="image/*"
           multiple
+          // ★ 변경: 10장이 차면 파일 고르기 칸을 끔
+          disabled={isFull}
           className="sr-only"
           onChange={(event) => {
             // 고른 파일들을 배열로 바꿔 위에 알림
             const files = Array.from(event.target.files ?? []);
-            if (files.length > 0) onAddFiles(files);
+            // ★ 변경: 바로 알리지 않고 5MB · 10장 검사로
+            if (files.length > 0) handleFiles(files);
             // 같은 파일을 지웠다가 다시 고를 수 있게 칸을 비움
             event.target.value = "";
           }}
@@ -153,7 +200,11 @@ export function AdminNoticeImageField({
               {/* 지우기 [×]: 오른쪽 위에 걸쳐 놓음 */}
               <button
                 type="button"
-                onClick={() => onRemove(image.id)}
+                // ★ 변경 (2026-12-05, 새 Admin #40): 빼면 예전 "추가하지 않았어요" 안내도 지움 (지난 일이라 헷갈리지 않게)
+                onClick={() => {
+                  setLimitMessage("");
+                  onRemove(image.id);
+                }}
                 aria-label={`${image.name} 빼기`}
                 className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full border border-border bg-white text-label-12 text-ink hover:bg-subtle"
               >
@@ -163,6 +214,11 @@ export function AdminNoticeImageField({
           );
         })}
       </ul>
+
+      {/* ★ 변경 (2026-12-05, 새 Admin #40 — 사진 1장 5MB · 최대 10장): 뺀 사진 안내. role="status" = 글이 바뀌면 화면 읽기 프로그램이 알려 줌 */}
+      <p id="admin-notice-image-limit" role="status" className="text-label-12 text-error">
+        {limitMessage}
+      </p>
 
       {/* 쓰는 법 안내 */}
       <p className="text-label-12 text-muted">
