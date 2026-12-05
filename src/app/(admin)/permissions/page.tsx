@@ -38,6 +38,9 @@
 
 // 탭 제목 정보 타입
 import type { Metadata } from "next";
+import { canManageAdminAccounts } from "@/features/admin/auth/page-access";
+import { requireAdminSession } from "@/features/admin/auth/session";
+import { AdminAccessDenied } from "@/features/admin/components/organisms/AdminAccessDenied";
 // 계정 표 + 추가 칸 묶음 (유일한 Client Component)
 import { AdminPermissionsTemplate } from "@/features/admin/components/templates/AdminPermissionsTemplate";
 // 임시 계정 3명
@@ -57,7 +60,10 @@ const ruleNotes = [
 ];
 
 // 이 주소의 화면. 이름 = Admin + 화면 이름 + Page
-export default function AdminPermissionsPage() {
+export default async function AdminPermissionsPage() {
+  await requireAdminSession();
+  if (!canManageAdminAccounts()) return <AdminAccessDenied />;
+
   return (
     // 본문: 여백 32px, 위에서 아래로(사이 24px) — 다른 관리자 화면과 같음
     <main className="flex flex-col gap-6 p-8">
