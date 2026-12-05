@@ -10,6 +10,11 @@
  *   - 아래 본문에 "모양만" 이라고 적힌 옛 설명은 이 변경 전 기록입니다.
  * ─────────────────────────────────────────────────────────────
  *
+ * ★ 변경 (2026-12-04, 새 Admin #32 — [초기화] 뒤 검색칸 맞추기):
+ *   [초기화]는 주소만 바꾸는 이동(Next.js Link)이라, 이미 화면에 있는 칸은 처음 값(defaultValue)을
+ *   다시 넣지 않아 표는 전체인데 선택칸은 예전 값으로 남았습니다. 그 상태로 [검색]하면 지운 조건이 다시 걸렸습니다.
+ *   검색 조건으로 만든 이름표(key)를 form 에 붙여, 조건이 바뀌면 검색줄을 새로 그리게 했습니다.
+ *
  * [이 파일은 무엇인가]
  * - 예약을 찾을 때 쓰는 검색줄입니다. (예약 번호 / 사찰 / 사용자 입력칸 + 예약 상태 선택칸 + 검색 버튼)
  * - 지금은 "모양만" 만듭니다. 입력하거나 눌러도 표가 바뀌지 않는 것이 정상입니다. (API 확정 후 별도 Issue)
@@ -100,10 +105,15 @@ export function AdminBookingSearchBar({ values }: Readonly<{ values: AdminBookin
   const hasCondition = Object.entries(values).some(
     ([key, value]) => value !== "" && !(key === "sort" && value === "latest"),
   );
+  // ★ 변경 (2026-12-04, 새 Admin #32 — [초기화] 뒤 검색칸 맞추기): 검색 조건 전체를 글자 하나로 만든 이름표.
+  //   조건이 바뀌면(검색 · [초기화] · 뒤로 가기) 이름표가 달라져 React 가 검색줄을 새로 그림 → 칸이 주소의 조건과 같아짐
+  const formKey = JSON.stringify(values);
+
   return (
     // 흰 카드 상자: 칸들을 가로로, 좁으면 다음 줄로, 아래쪽 맞춤, 사이 16px
     // ★ 변경: div → form. method="get": 칸 값을 주소 뒤에 붙여 같은 화면으로 이동
     <form
+      key={formKey}
       method="get"
       action="/bookings"
       role="search"
