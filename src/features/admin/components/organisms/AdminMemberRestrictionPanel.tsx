@@ -40,6 +40,7 @@
  */
 
 // 회원 한 명의 "모양(타입)" + ★ 변경 (2026-11-30): 계정 상태가 DDL 영어 코드라 한글 이름표(adminMemberStatusLabels)도 가져옴
+import type { Ref } from "react";
 import { adminMemberStatusLabels, type AdminMember } from "@/features/admin/types/admin-member";
 
 // 이 부품이 받는 값(props)의 모양
@@ -47,6 +48,7 @@ import { adminMemberStatusLabels, type AdminMember } from "@/features/admin/type
 // AdminMember | null → "AdminMember 이거나, 또는 null(없음)" 이라는 뜻
 type AdminMemberRestrictionPanelProps = Readonly<{
   member: AdminMember | null;
+  headingRef: Ref<HTMLHeadingElement>;
 }>;
 
 // 제한 사유 목록 (Figma 앞 3개, 임시 문구)
@@ -64,7 +66,10 @@ const buttonBaseClassName =
 const restrictionUnavailable = "이용 제한 저장은 관리자 API가 연결된 뒤 사용할 수 있어요.";
 
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminMemberRestrictionPanel } 로 가져다 씁니다.
-export function AdminMemberRestrictionPanel({ member }: AdminMemberRestrictionPanelProps) {
+export function AdminMemberRestrictionPanel({
+  member,
+  headingRef,
+}: AdminMemberRestrictionPanelProps) {
   return (
     // 흰 카드 상자 (검색줄·회원 표와 같은 모양)
     // section + aria-labelledby: 아래 h2 제목을 이 영역의 이름으로 (화면 읽기 프로그램용)
@@ -74,8 +79,14 @@ export function AdminMemberRestrictionPanel({ member }: AdminMemberRestrictionPa
       className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
     >
       {/* 제목 */}
-      <h2 id="admin-member-restriction-title" className="text-body-15 font-bold text-ink">
+      <h2
+        id="admin-member-restriction-title"
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-body-15 font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+      >
         이용 제한 / 해제
+        {member && <span className="sr-only"> · {member.name}</span>}
       </h2>
 
       {/* 조건 ? A : B → member 가 null(안 고름)이면 A(안내), 있으면 B(회원 정보와 입력칸) */}
