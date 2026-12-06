@@ -68,6 +68,7 @@ import {
 // ★ 변경 (2026-12-04): 템플릿 검색 도우미 — 조건 → 주소 글자, 조건 → 맞는 템플릿만, 조건의 모양
 import {
   filterNotificationTemplates,
+  notificationTemplateSearchSuffix,
   toNotificationTemplateQuery,
   type AdminNotificationTemplateSearch,
 } from "@/features/admin/utils/admin-notification-search";
@@ -124,6 +125,9 @@ export function AdminNotificationsTemplate({
   const [templateDraft, setTemplateDraft] = useState(templateSearch);
   //   지금 주소의 조건을 글자 하나로 만든 것 (예: "channel=EMAIL") — 주소가 바뀌었는지 알아보는 "표시"로 씀
   const appliedTemplateQuery = toNotificationTemplateQuery(templateSearch);
+  // ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): 주소 뒤에 붙일 글자 ("?channel=EMAIL", 조건이 없으면 "")
+  //   표의 [수정] · [+ 템플릿 추가] 링크에 붙어, 편집 화면이 돌아갈 목록 주소를 알게 함
+  const templateSearchSuffix = notificationTemplateSearchSuffix(templateSearch);
   //   바로 전에 그릴 때의 주소 표시를 기억
   const [lastAppliedQuery, setLastAppliedQuery] = useState(appliedTemplateQuery);
   //   주소가 바뀌었으면(검색 · 뒤로 가기 · 앞으로 가기) 검색칸을 새 주소의 조건으로 다시 맞춤.
@@ -282,9 +286,11 @@ export function AdminNotificationsTemplate({
             </button>
           </form>
           {/* 걸러진 템플릿 표 */}
+          {/* ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): searchSuffix — 링크에 붙일 검색 조건 */}
           <AdminNotificationTemplateTable
             templates={shownTemplates}
             onToggleActive={handleToggleActive}
+            searchSuffix={templateSearchSuffix}
           />
         </>
       ) : (
