@@ -22,11 +22,15 @@
  * 2) .map() 으로 줄을 그리고, 코드 값은 이름표로 한글로, 금액은 "45,000원" 으로 바꿉니다.
  * 3) [상세]를 누르면 onSelectPayment(그 거래) 를 불러 알립니다.
  *
+ * [★ 변경 — 2026-12-07 좁은·1366px 화면의 관리 칸]
+ * - 표가 카드보다 넓어지면 오른쪽 [상세]가 잘렸습니다 (1366px 에서도 +20px 넘침).
+ * - 관리 칸만 오른쪽에 붙여 두고, 앞 칸은 표를 옆으로 밀어 봅니다. 넓은 화면에서는 안내 글을 숨깁니다.
+ *
  * [연결점]
  * - 가져다 쓰는 것: AdminPayment 타입과 이름표 목록 3개 (types/admin-payment.ts), SelectField (팀 공용)
  * - 이 부품을 부르는 곳: templates/AdminPaymentsTemplate.tsx
  * - 함께 동작하는 파일: organisms/AdminPaymentDetailPanel.tsx (고른 거래 상세)
- * - 본보기: organisms/AdminOperatorApplicationTable.tsx (#20)
+ * - 본보기: organisms/AdminNoticeTable.tsx (#45 — 관리 칸 sticky)
  *
  * [Server / Client]
  * - 'use client' 는 없지만, onSelectPayment(함수)를 받아서 Client Component(묶음 부품) 안에서만 씁니다.
@@ -73,6 +77,12 @@ const badgeNormalClassName = `${badgeBaseClassName} border border-border text-in
 const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle";
 
+// 표가 넓어도 오른쪽 관리 칸이 카드 안에 남도록 붙임
+const actionHeaderClassName =
+  "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+const actionCellClassName =
+  "sticky right-0 z-10 bg-surface px-3 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+
 // 이름 붙여 내보내기
 export function AdminPaymentTable({
   payments,
@@ -90,7 +100,11 @@ export function AdminPaymentTable({
         결제·환불 내역
       </h2>
 
-      {/* 넘치면 표만 옆으로 스크롤 */}
+      {/* 768px 미만에서만. 넓은 화면은 관리 칸이 sticky 로 남으므로 안내를 숨김 */}
+      <p className="mb-2 text-label-12 text-muted md:hidden">
+        오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
+      </p>
+      {/* 넘치면 표만 옆으로 스크롤. 관리 칸은 sticky 로 오른쪽에 남음 */}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-label-14 text-ink">
           <thead className="bg-subtle">
@@ -99,7 +113,11 @@ export function AdminPaymentTable({
                 <th
                   key={title}
                   scope="col"
-                  className="px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  className={
+                    title === "관리"
+                      ? actionHeaderClassName
+                      : "px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  }
                 >
                   {title}
                 </th>
@@ -166,12 +184,13 @@ export function AdminPaymentTable({
                       {adminPaymentStatusLabels[payment.status]}
                     </span>
                   </td>
-                  <td className="px-3 py-3">
+                  <td className={`${actionCellClassName} ${isSelected ? "bg-subtle" : ""}`}>
                     {/* [상세]: 누르면 이 거래를 위에 알림 → 오른쪽 거래 상세에 표시 */}
                     <button
                       type="button"
                       onClick={() => onSelectPayment(payment)}
                       aria-pressed={isSelected}
+                      aria-label={`결제 ${payment.paymentNumber} 상세`}
                       className={smallButtonClassName}
                     >
                       상세
