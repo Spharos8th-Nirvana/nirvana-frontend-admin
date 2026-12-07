@@ -64,6 +64,12 @@ const badgeNormalClassName = `${badgeBaseClassName} border border-border text-in
 const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40";
 
+// ★ 변경 (2026-12-07 — 중간 폭 관리 칸 고정): 표가 넓어져도 오른쪽 "관리" 칸이 카드 안에 남도록 붙임
+const actionHeaderClassName =
+  "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+const actionCellClassName =
+  "sticky right-0 z-10 bg-surface px-3 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+
 // 이름 붙여 내보내기
 export function AdminFaqTable({
   title,
@@ -97,7 +103,10 @@ export function AdminFaqTable({
         )}
       </div>
 
-      {/* 넘치면 표만 옆으로 스크롤 */}
+      <p className="mb-2 text-label-12 text-muted md:hidden">
+        오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
+      </p>
+      {/* 넘치면 표만 옆으로 스크롤. 관리 칸은 sticky 로 오른쪽에 남음 */}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-label-14 text-ink">
           <thead className="bg-subtle">
@@ -106,7 +115,11 @@ export function AdminFaqTable({
                 <th
                   key={columnTitle}
                   scope="col"
-                  className="px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  className={
+                    columnTitle === "관리"
+                      ? actionHeaderClassName
+                      : "px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  }
                 >
                   {columnTitle}
                 </th>
@@ -144,7 +157,7 @@ export function AdminFaqTable({
                     </span>
                   </td>
                   {/* 관리 버튼 두 개 */}
-                  <td className="px-3 py-3">
+                  <td className={actionCellClassName}>
                     <div className="flex gap-2">
                       {/* ★ 변경: 눌리지 않던 [수정] 버튼 → 새 탭에서 이 FAQ 의 수정 화면을 여는 링크 (주소에 FAQ id 가 들어감) */}
                       {/* 바깥 span 이 테두리·글자색을 주고 Link 는 물려받음 */}

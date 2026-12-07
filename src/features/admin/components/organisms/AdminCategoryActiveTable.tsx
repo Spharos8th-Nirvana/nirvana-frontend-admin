@@ -72,6 +72,12 @@ const smallButtonClassName =
 const arrowButtonClassName =
   "size-7 rounded-md border border-border text-label-12 text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-30";
 
+// ★ 변경 (2026-12-07 — 중간 폭 관리 칸 고정)
+const actionHeaderClassName =
+  "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+const actionCellClassName =
+  "sticky right-0 z-10 bg-surface px-3 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+
 // 이름 붙여 내보내기
 export function AdminCategoryActiveTable({
   categories,
@@ -134,18 +140,22 @@ export function AdminCategoryActiveTable({
         </p>
       )}
 
-      {/* 넘치면 표만 옆으로 스크롤 */}
+      <p className="mb-2 text-label-12 text-muted md:hidden">
+        오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
+      </p>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-label-14 text-ink">
-          {/* 머리줄: 연한 배경 */}
           <thead className="bg-subtle">
             <tr>
-              {/* 칸 이름마다 th 하나. scope="col": 세로줄 제목이라는 표시 */}
               {columnTitles.map((title) => (
                 <th
                   key={title}
                   scope="col"
-                  className="px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  className={
+                    title === "관리"
+                      ? actionHeaderClassName
+                      : "px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  }
                 >
                   {title}
                 </th>
@@ -243,8 +253,7 @@ export function AdminCategoryActiveTable({
                       {/* ★ 변경 (2026-12-03): API 목록에는 게시글 수가 없어 "-" */}
                       {category.postCount ?? "-"}
                     </td>
-                    {/* 관리: [이름 수정] [보관]. 고치는 중인 줄은 [이름 수정] 을 흐리게 */}
-                    <td className="px-3 py-3">
+                    <td className={actionCellClassName}>
                       <div className="flex gap-2">
                         <button
                           type="button"
