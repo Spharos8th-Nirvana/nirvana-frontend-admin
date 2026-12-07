@@ -53,8 +53,6 @@
 // "react" 패키지에서 ReactNode 라는 "모양(타입)"만 가져옵니다.
 // ReactNode = "화면에 그릴 수 있는 것 아무거나"(태그, 글자, 다른 컴포넌트 등)라는 뜻입니다.
 import type { ReactNode } from "react";
-import { canManageAdminAccounts } from "@/features/admin/auth/page-access";
-import { requireAdminSession, sessionSchedule } from "@/features/admin/auth/session";
 // 관리자 사이드바를 가져옵니다. (@ = src 폴더를 뜻하는 팀 약속)
 import { AdminSidebar } from "@/features/admin/components/organisms/AdminSidebar";
 // ★ 변경 (2026-12-03): 위쪽 머리줄 (알림 · 관리자 · 로그아웃)
@@ -71,9 +69,7 @@ type AdminLayoutProps = Readonly<{
 
 // export default: 이 파일의 대표 함수. Next.js는 layout.tsx 의 대표 함수를 "틀"로 씁니다.
 // ({ children }: AdminLayoutProps): Next.js가 넘겨주는 페이지 내용을 children 이라는 이름으로 받습니다.
-export default async function AdminLayout({ children }: AdminLayoutProps) {
-  const timing = sessionSchedule(await requireAdminSession());
-
+export default function AdminLayout({ children }: AdminLayoutProps) {
   return (
     // 가장 바깥 상자: 왼쪽(사이드바)과 오른쪽(내용)을 가로로 나란히 놓습니다.
     // flex: 안에 든 상자들을 가로로 나란히 배치
@@ -89,8 +85,8 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
       {/* p-6: 안쪽 여백 24px */}
       {/* ★ 변경 (2026-12-03): aside 를 AdminSidebarFrame 으로 — 넓으면 위와 같은 aside(w-64 … p-6), 좁으면 [메뉴]로 펼침 */}
       <AdminSidebarFrame>
-        {/* 서버에서 역할을 확인할 수 있어야 권한 관리 메뉴를 표시합니다. */}
-        <AdminSidebar showAccountManagement={canManageAdminAccounts()} />
+        {/* ★ 변경: 진짜 사이드바(로고 + 메뉴 14개)를 놓습니다. */}
+        <AdminSidebar />
       </AdminSidebarFrame>
 
       {/* ── 오른쪽: 페이지 내용 자리 ──────────────────────── */}
@@ -102,7 +98,7 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
       {/* div 를 쓰는 이유: 각 page.tsx 가 이미 <main> 을 갖고 있어서, 여기서 main 을 또 쓰면 겹치기 때문 */}
       <div className="min-w-0 flex-1">
         {/* ★ 변경 (2026-12-03): 오른쪽 칸 맨 위 머리줄 — 화면이 바뀌어도 그대로 남음 */}
-        <AdminHeader {...timing} />
+        <AdminHeader />
         {/* children: Next.js가 넣어 주는 실제 페이지 내용 (지금은 "대시보드" 제목) */}
         {children}
       </div>

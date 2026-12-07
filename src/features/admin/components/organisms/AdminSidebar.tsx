@@ -44,7 +44,6 @@
 
 // Next.js가 주는 링크 부품입니다. 여기서는 로고를 눌렀을 때 / 으로 이동하는 데 씁니다.
 import Link from "next/link";
-import { ADMIN_PERMISSIONS_PATH } from "@/features/admin/auth/page-access";
 // 메뉴 한 줄 부품(지금 보고 있는 메뉴 강조 기능 포함)을 가져옵니다.
 import { AdminSidebarLink } from "@/features/admin/components/molecules/AdminSidebarLink";
 
@@ -64,18 +63,14 @@ const adminMenuItems = [
   { label: "FAQ 관리", href: "/faqs" },
   { label: "정책 관리", href: "/policies" },
   { label: "알림 관리", href: "/notifications" },
-  { label: "권한 관리", href: ADMIN_PERMISSIONS_PATH },
+  { label: "권한 관리", href: "/permissions" },
   { label: "시스템 관리", href: "/system" },
   { label: "커뮤니티 관리", href: "/community" },
 ];
 
 // export function: 다른 파일(layout.tsx)에서 import { AdminSidebar } 로 가져다 쓸 수 있게 내보냅니다.
 // (팀 SiteHeader 와 같은 "이름 붙여 내보내기" 방식. page.tsx·layout.tsx 만 export default 를 씁니다)
-export function AdminSidebar({ showAccountManagement }: { showAccountManagement: boolean }) {
-  const visibleMenuItems = showAccountManagement
-    ? adminMenuItems
-    : adminMenuItems.filter(({ href }) => href !== ADMIN_PERMISSIONS_PATH);
-
+export function AdminSidebar() {
   return (
     // 사이드바 전체 상자
     // flex flex-col: 안의 내용(로고, 메뉴)을 위에서 아래로 쌓음
@@ -94,9 +89,10 @@ export function AdminSidebar({ showAccountManagement }: { showAccountManagement:
       <nav aria-label="관리자 메뉴">
         {/* ul: 순서 없는 목록, flex flex-col gap-1: 메뉴를 세로로, 사이 간격 4px */}
         <ul className="flex flex-col gap-1">
-          {/* 접근할 수 있는 항목마다 메뉴 한 줄(AdminSidebarLink)을 만듭니다. */}
+          {/* .map(): 배열의 항목 14개를 하나씩 꺼내, 항목마다 메뉴 한 줄(AdminSidebarLink)을 하나씩 만듭니다 */}
+          {/* key: React가 14개 줄을 서로 구분하는 이름표 (겹치지 않는 주소를 씀). 없으면 경고가 납니다 */}
           {/* href, label: 메뉴 한 줄 부품에 "어디로 갈지, 뭐라고 쓸지"를 넘겨줍니다 */}
-          {visibleMenuItems.map((item) => (
+          {adminMenuItems.map((item) => (
             <AdminSidebarLink key={item.href} href={item.href} label={item.label} />
           ))}
         </ul>
