@@ -41,8 +41,9 @@ export function AdminDashboardTrendPanel() {
       </h2>
 
       {/* 차트 자리: 회색 상자 가운데 안내 글 (Figma 와 같음) */}
+      {/* ★ 변경 (2026-12-07 — 화면 메모 정리): "(날짜별 집계 API 확정 후)" 는 개발 상태라 관리자용 말로 바꿈 (차트는 날짜별 집계 API 가 생긴 뒤 연결) */}
       <div className="flex h-52 items-center justify-center rounded-md border border-border bg-subtle px-4 text-center text-label-13 text-muted">
-        기간별 예약·결제 추이 차트 (날짜별 집계 API 확정 후)
+        기간별 예약·결제 추이 차트는 준비 중이에요.
       </div>
 
       {/* 기간 버튼: 첫 번째(7일)만 골라진 모양. aria-pressed 로 눌린 상태를 알려 줌 */}
@@ -54,7 +55,8 @@ export function AdminDashboardTrendPanel() {
             type="button"
             aria-pressed={index === 0}
             disabled={index !== 0}
-            title={index !== 0 ? "날짜별 집계 API 가 생기면 바꿀 수 있어요" : undefined}
+            // ★ 변경 (2026-12-07 — 화면 메모 정리): 마우스를 올리면 보이는 이유 글에서 "API" 같은 개발 말을 뺌
+            title={index !== 0 ? "준비 중인 기간이에요" : undefined}
             className={`rounded-md px-4 py-2 text-label-13 font-bold disabled:cursor-not-allowed disabled:opacity-60 ${
               index === 0 ? "bg-primary text-white" : "border border-border text-ink"
             }`}
