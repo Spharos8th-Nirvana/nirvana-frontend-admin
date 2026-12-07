@@ -148,7 +148,8 @@ export function AdminCommunityTemplate({ categories }: AdminCommunityTemplatePro
     setSavedOrder(activeCategories.map((item) => item.id));
     setListMessage({
       kind: "info",
-      text: "순서를 저장했습니다. 지금은 화면 안에서만 바뀌고 서버에는 저장되지 않습니다.",
+      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "지금은 화면 안에서만 바뀌고 서버에는 저장되지 않습니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
+      text: "순서를 바꿨습니다.",
     });
   }
 
@@ -173,7 +174,8 @@ export function AdminCommunityTemplate({ categories }: AdminCommunityTemplatePro
     setListMessage({
       kind: "info",
       // 조사는 이름 끝 글자에 따라 달라서 "(으)로" 로 씀
-      text: `이름을 "${name}"(으)로 바꿨습니다. 지금은 화면 안에서만 바뀝니다.`,
+      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "지금은 화면 안에서만 바뀝니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
+      text: `이름을 "${name}"(으)로 바꿨습니다.`,
     });
   }
 
@@ -193,7 +195,8 @@ export function AdminCommunityTemplate({ categories }: AdminCommunityTemplatePro
     if (editingId === id) setEditingId(null);
     setListMessage({
       kind: "info",
-      text: "보관했습니다. 사용자 화면에서 숨겨지고 기존 글은 남습니다. (화면 안에서만)",
+      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "(화면 안에서만)" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
+      text: "보관했습니다. 사용자 화면에서 숨겨지고 기존 글은 남습니다.",
     });
   }
 
@@ -209,7 +212,8 @@ export function AdminCommunityTemplate({ categories }: AdminCommunityTemplatePro
     setSavedOrder((order) => [...order, id]);
     setListMessage({
       kind: "info",
-      text: "복원했습니다. 운영 중 목록 맨 아래로 돌아왔습니다. (화면 안에서만)",
+      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "(화면 안에서만)" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
+      text: "복원했습니다. 운영 중 목록 맨 아래로 돌아왔습니다.",
     });
   }
 
@@ -236,7 +240,8 @@ export function AdminCommunityTemplate({ categories }: AdminCommunityTemplatePro
     setCreateMessage({
       kind: "info",
       // 조사는 이름 끝 글자에 따라 달라서 "을(를)" 로 씀
-      text: `"${name}"을(를) 목록 맨 아래에 더했습니다. 아직 서버에는 저장되지 않습니다.`,
+      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "아직 서버에는 저장되지 않습니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
+      text: `"${name}"을(를) 목록 맨 아래에 추가했습니다.`,
     });
   }
 

@@ -102,7 +102,8 @@ export function AdminPoliciesTemplate({ thresholds }: AdminPoliciesTemplateProps
     // 저장은 아직 없다고 알림
     setMessage({
       kind: "info",
-      text: `기준을 ${next}건으로 바꿨습니다. 지금은 화면 안에서만 바뀌고 저장되지 않습니다.`,
+      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "지금은 화면 안에서만 바뀌고 저장되지 않습니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
+      text: `기준을 ${next}건으로 바꿨습니다.`,
     });
   }
 
