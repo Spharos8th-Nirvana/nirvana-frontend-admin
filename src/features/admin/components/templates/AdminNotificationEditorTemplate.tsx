@@ -115,7 +115,8 @@ export function AdminNotificationEditorTemplate({
     // 모두 채웠음: 저장은 아직 없다고 알림
     setMessage({
       kind: "info",
-      text: "아직 저장되지 않습니다. 서버 저장은 API 가 정해진 뒤에 연결합니다.",
+      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "아직 저장되지 않습니다. 서버 저장은 API 가 정해진 뒤에 연결합니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
+      text: "입력을 확인했습니다.",
     });
   }
 

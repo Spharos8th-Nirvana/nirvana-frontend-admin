@@ -63,7 +63,8 @@ const buttonBaseClassName =
   "rounded-md px-4 py-2.5 text-label-14 font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40";
 
 // ★ 변경 (새 Admin #34): 마우스 안내와 보조 기술에서 쓸 저장 제한 이유입니다.
-const restrictionUnavailable = "이용 제한 저장은 관리자 API가 연결된 뒤 사용할 수 있어요.";
+// ★ 변경 (2026-12-07 — 버튼 안내 글 정리): "관리자 API가 연결된 뒤" 는 개발 말이라 관리자용으로 바꿈 (원래: 이용 제한 저장은 관리자 API가 연결된 뒤 사용할 수 있어요.)
+const restrictionUnavailable = "이용 제한 저장은 준비 중이에요.";
 
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminMemberRestrictionPanel } 로 가져다 씁니다.
 export function AdminMemberRestrictionPanel({

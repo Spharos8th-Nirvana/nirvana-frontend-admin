@@ -139,7 +139,8 @@ export function AdminFaqEditorTemplate({ faq }: AdminFaqEditorTemplateProps) {
     // 모두 채웠음: 저장은 아직 없다고 알림
     setMessage({
       kind: "info",
-      text: `입력을 확인했습니다. 지금은 화면만 만든 단계라 ${isEdit ? "수정" : "등록"}한 내용이 저장되지는 않습니다.`,
+      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "지금은 화면만 만든 단계라 … 저장되지는 않습니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
+      text: "입력을 확인했습니다.",
     });
   }
 

@@ -81,8 +81,10 @@ const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink disabled:cursor-not-allowed disabled:opacity-40";
 
 // ★ 변경 (새 Admin #34): 버튼의 마우스 안내와 보조 기술 설명에 같은 이유를 사용합니다.
-const certificateUnavailable = "서류 열기는 파일 저장소가 연결된 뒤 사용할 수 있어요.";
-const reviewUnavailable = "승인·반려 저장은 관리자 API가 연결된 뒤 사용할 수 있어요.";
+// ★ 변경 (2026-12-07 — 버튼 안내 글 정리): "파일 저장소 · 관리자 API가 연결된 뒤" 는 개발 말이라 관리자용으로 바꿈
+//   (원래: 서류 열기는 파일 저장소가 연결된 뒤 사용할 수 있어요. / 승인·반려 저장은 관리자 API가 연결된 뒤 사용할 수 있어요.)
+const certificateUnavailable = "서류 열기는 준비 중이에요.";
+const reviewUnavailable = "승인·반려 저장은 준비 중이에요.";
 
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminOperatorApplicationReviewPanel } 로 가져다 씁니다.
 export function AdminOperatorApplicationReviewPanel({
