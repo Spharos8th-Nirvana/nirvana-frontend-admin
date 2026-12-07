@@ -74,10 +74,12 @@ const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle";
 
 // 표가 넓어도 오른쪽 관리 칸이 카드 안에 남도록 붙임
+// ★ 변경 (2026-12-07 — 고른 줄 관리 칸 색): 몸통 칸 배경은 여기 넣지 않고 줄마다 하나만 고름 (고른 줄 bg-subtle, 아니면 bg-surface)
+//   → bg-surface 와 bg-subtle 을 함께 붙이면 CSS 순서 때문에 흰색이 이겨, 고른 줄인데 관리 칸만 하얗게 보였음 (Orca 700px 확인)
 const actionHeaderClassName =
   "sticky right-0 z-20 bg-subtle px-2.5 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
 const actionCellClassName =
-  "sticky right-0 z-10 bg-surface px-2.5 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+  "sticky right-0 z-10 px-2.5 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
 
 // 이름 붙여 내보내기
 export function AdminReportTargetTable({
@@ -180,7 +182,10 @@ export function AdminReportTargetTable({
                   <td className="px-2.5 py-3 whitespace-nowrap tabular-nums">
                     {target.lastReportedAt.slice(0, 10)}
                   </td>
-                  <td className={`${actionCellClassName} ${isSelected ? "bg-subtle" : ""}`}>
+                  {/* ★ 변경 (2026-12-07): 배경은 하나만 — 고른 줄이면 줄과 같은 연한 색, 아니면 흰색 */}
+                  <td
+                    className={`${actionCellClassName} ${isSelected ? "bg-subtle" : "bg-surface"}`}
+                  >
                     {/* [상세]: 누르면 오른쪽 신고 내역에 이 대상 */}
                     <button
                       type="button"
