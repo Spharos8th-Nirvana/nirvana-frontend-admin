@@ -57,12 +57,17 @@ export const metadata: Metadata = {
   title: "신고 관리",
 };
 
-// 아래 규칙 안내 글 (Figma 아래 회색 메모 3줄을 화면용으로 줄임)
+// ★ 변경 (2026-12-07 — 화면 메모 정리): 개발 · 검토용 메모(DB 표 이름 · Figma · 팀 확인 · 임시 상태)를 화면에서 빼고,
+//   관리자에게 필요한 안내만 짧게 남김. 뺀 메모는 아래 주석에 그대로 보관 (화면에는 안 보임)
+// 아래 규칙 안내 (관리자용)
 const ruleNotes = [
-  "승인 과정 없음: 대상별 누적 신고 수가 숨김 기준을 넘으면 자동 숨김 (기준은 정책 관리에서 설정)",
+  "대상별 신고 수가 숨김 기준(정책 관리)에 닿으면 자동으로 숨겨집니다.",
   "신고 유형 6가지: 스팸·광고 / 욕설·비방 / 음란·선정적 내용 / 개인정보 노출 / 허위 정보 / 기타(직접 입력 사유 표시)",
-  "신고 당시 내용은 작성자가 고치거나 지워도 남는 스냅샷. 전체 내용은 원문 보기로 확인",
+  "신고 당시 내용은 작성자가 고치거나 지워도 그대로 남습니다.",
 ];
+// [화면에서 뺀 개발 메모 — 보관]
+// - "승인 과정 없음" (Figma 회색 메모)
+// - 신고 당시 내용 = 스냅샷. "전체 내용은 원문 보기로 확인" — [원문 보기] 버튼이 아직 꺼져 있어 뺌
 
 // 이 주소의 화면. 이름 = Admin + 화면 이름 + Page
 // ★ 변경: async — searchParams(Promise)를 await 로 꺼내기 위해
@@ -91,7 +96,7 @@ export default async function AdminReportsPage({ searchParams }: PageProps) {
         <AdminRecentReportTable targets={adminReportTargets} />
       </AdminReportsTemplate>
 
-      {/* 규칙 안내 (Figma 회색 메모) */}
+      {/* 규칙 안내 (관리자용) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">
         {ruleNotes.map((note) => (
           <li key={note}>· {note}</li>
