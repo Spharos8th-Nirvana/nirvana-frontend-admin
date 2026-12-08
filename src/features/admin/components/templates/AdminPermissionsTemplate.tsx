@@ -80,7 +80,8 @@ export function AdminPermissionsTemplate({ accounts }: AdminPermissionsTemplateP
     setMessage({
       kind: "info",
       // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "지금은 화면 안에서만 바뀌고 저장되지 않습니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
-      text: `${account.email} 역할을 바꿨습니다.`,
+      // ★ 변경 (2026-12-08 — PR #64 리뷰 반영): 저장 API 연결 전이라 실제 서비스에 반영되지 않는다는 사실을 함께 안내 (미현 님 리뷰: 운영자가 실제로 반영됐다고 오해할 수 있음)
+      text: `${account.email} 역할을 바꿨습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.`,
     });
   }
 
@@ -121,7 +122,8 @@ export function AdminPermissionsTemplate({ accounts }: AdminPermissionsTemplateP
     setMessage({
       kind: "info",
       // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "아직 저장되지 않습니다. 서버 저장은 API 가 정해진 뒤에 연결합니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
-      text: "목록에 추가했습니다.",
+      // ★ 변경 (2026-12-08 — PR #64 리뷰 반영): 저장 API 연결 전이라 실제 서비스에 반영되지 않는다는 사실을 함께 안내 (미현 님 리뷰: 운영자가 실제로 반영됐다고 오해할 수 있음)
+      text: "목록에 추가했습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.",
     });
   }
 
