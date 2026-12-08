@@ -33,8 +33,13 @@ export function sessionSchedule({ expiresAt, renewAt }: AdminSessionTiming) {
   return { expiresAt, renewAt, serverNow: Date.now() };
 }
 
-export async function setAdminSession(accountId: string, expiresIn: number, refreshToken: string) {
-  const next = createAdminSessionToken(accountId, expiresIn, refreshToken);
+export async function setAdminSession(
+  accountId: string,
+  expiresIn: number,
+  refreshToken: string,
+  accessToken: string,
+) {
+  const next = createAdminSessionToken(accountId, expiresIn, refreshToken, accessToken);
   if (!next) return null;
   (await cookies()).set(ADMIN_SESSION_COOKIE, next.cookie, { ...cookieOptions, maxAge: expiresIn });
   return sessionSchedule(next);

@@ -31,7 +31,14 @@ export async function loginAdmin(_previous: string, formData: FormData): Promise
 
   const result = await authenticateAdmin(email.trim(), password);
   if (result.kind !== "authenticated") return messages[result.kind];
-  if (!(await setAdminSession(result.accountId, result.expiresIn, result.refreshToken))) {
+  if (
+    !(await setAdminSession(
+      result.accountId,
+      result.expiresIn,
+      result.refreshToken,
+      result.accessToken,
+    ))
+  ) {
     await revokeAdminSession(result.refreshToken);
     return messages.unavailable;
   }
@@ -52,6 +59,7 @@ export async function renewAdminSession() {
       session.accountId,
       refreshed.expiresIn,
       refreshed.refreshToken,
+      refreshed.accessToken,
     );
     if (timing) return timing;
     await revokeAdminSession(refreshed.refreshToken);
