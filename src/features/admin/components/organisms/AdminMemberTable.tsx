@@ -85,7 +85,8 @@ const smallButtonClassName =
 
 // ★ 변경 (2026-12-07 — 동작 없는 [상세] 끄기): [상세] 를 눌러도 아무 일이 없어 "누를 수 있는 것처럼" 보이던 문제 → 누를 수 없게(disabled) + 이유
 //   (예약 · 등록 사찰 표 [상세] 와 같은 방식 — 원본 #76, 새 Admin #42)
-const DETAIL_NOT_READY = "회원 상세 화면은 아직 없어요 (팀 확인 필요)";
+// ★ 변경 (2026-12-08 — 화면 메모 정리 #60 과 맞춤): 원래 "회원 상세 화면은 아직 없어요 (팀 확인 필요)"
+const DETAIL_NOT_READY = "회원 상세 화면은 준비 중이에요.";
 
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminMemberTable } 로 가져다 씁니다.
 // ★ 변경: members 와 함께 selectedMemberId, onSelectMember 도 받습니다.
