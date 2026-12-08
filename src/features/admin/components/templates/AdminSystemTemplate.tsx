@@ -37,6 +37,7 @@
  *
  * [Server Component]  ★ 변경
  * - 'use client' 없음. 검색은 브라우저의 기본 form 동작(주소 이동)으로 하므로 기억할 것이 없습니다.
+ * ★ 변경 (2026-12-08): 390px 에서 기간 날짜 칸이 카드 밖으로 넘치지 않게 검색줄을 세로로 쌓고 날짜 칸 min-w-0 적용.
  * ─────────────────────────────────────────────────────────────
  */
 
@@ -90,10 +91,10 @@ export function AdminSystemTemplate({ histories, values }: AdminSystemTemplatePr
         action="/system"
         role="search"
         aria-label="처리 이력 검색"
-        className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-5"
+        className="flex min-w-0 max-w-full flex-col gap-3 rounded-xl border border-border bg-surface p-5 sm:flex-row sm:flex-wrap sm:items-end"
       >
         {/* 구분 ▼: 전체 + DDL 에 기록이 있는 4가지 (권한 변경은 기록 표가 없어 없음). name="kind" ★ 변경 */}
-        <label className="flex w-40 flex-col gap-2">
+        <label className="flex w-full min-w-0 basis-full flex-col gap-2 sm:w-40 sm:basis-auto">
           <span className={labelClassName}>구분</span>
           <SelectField aria-label="구분" name="kind" defaultValue={values.kind}>
             <option value="">전체</option>
@@ -106,15 +107,15 @@ export function AdminSystemTemplate({ histories, values }: AdminSystemTemplatePr
         </label>
 
         {/* 기간: 시작일 ~ 끝일 (날짜 고르기 칸). 남는 너비를 나눠 씀. name="from" · "to" ★ 변경 */}
-        <fieldset className="flex min-w-72 flex-1 flex-col gap-2">
+        <fieldset className="flex min-w-0 w-full basis-full flex-col gap-2 sm:min-w-72 sm:flex-1">
           <legend className={`${labelClassName} mb-2`}>기간</legend>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <input
               type="date"
               name="from"
               aria-label="기간 시작일"
               defaultValue={values.from}
-              className={inputClassName}
+              className={`${inputClassName} min-w-0 flex-1 basis-[7.5rem] px-2`}
             />
             {/* 두 칸 사이 물결 */}
             <span aria-hidden="true" className="text-muted">
@@ -125,13 +126,13 @@ export function AdminSystemTemplate({ histories, values }: AdminSystemTemplatePr
               name="to"
               aria-label="기간 끝일"
               defaultValue={values.to}
-              className={inputClassName}
+              className={`${inputClassName} min-w-0 flex-1 basis-[7.5rem] px-2`}
             />
           </div>
         </fieldset>
 
         {/* 대상 ID: 글자가 들어 있으면 찾음. name="target" ★ 변경 */}
-        <label className="flex min-w-48 flex-1 flex-col gap-2">
+        <label className="flex min-w-0 w-full basis-full flex-col gap-2 sm:min-w-48 sm:flex-1">
           <span className={labelClassName}>대상 ID</span>
           <input
             type="search"
@@ -139,7 +140,7 @@ export function AdminSystemTemplate({ histories, values }: AdminSystemTemplatePr
             placeholder="예: BK-1042"
             defaultValue={values.target}
             maxLength={100}
-            className={inputClassName}
+            className={`${inputClassName} min-w-0 flex-1 basis-[7.5rem] px-2`}
           />
         </label>
 
