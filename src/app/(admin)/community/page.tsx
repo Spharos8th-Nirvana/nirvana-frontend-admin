@@ -3,7 +3,8 @@
  * 파일: src/app/(admin)/community/page.tsx
  * 화면: 관리자 커뮤니티 관리 (브라우저 주소 /community)
  *
- * - 관리자 세션과 권한 검증이 연결될 때까지 기존 임시 카테고리 7개를 사용합니다.
+ * - ★ 변경 (#24): 카테고리 목록을 관리자 API(GET /api/v1/admin/boards/COMMUNITY/categories)로 받습니다.
+ *   서버가 답하지 않거나 거절하면 기존 임시 카테고리 7개를 보여 주고 그 사실을 안내합니다.
  * - 추가·수정·순서 변경·보관·복원은 현재 화면에서만 반영됩니다.
  * ─────────────────────────────────────────────────────────────
  *
@@ -18,11 +19,11 @@
  *
  * [작동 순서]
  * 1) 사이드바 "커뮤니티 관리" → 루트 틀 → 관리자 틀(사이드바 강조) → 이 파일
- * 2) 임시 카테고리 7개(adminBoardCategories)를 묶음 부품에 넘김
+ * 2) 관리자 API 로 카테고리 목록을 받아 묶음 부품에 넘김 (실패하면 임시 7개)
  * 3) 탭 제목 "커뮤니티 관리 | NIRVANA"
  *
  * [연결점]
- * - 가져다 쓰는 것: AdminCommunityTemplate (templates), adminBoardCategories (data — 임시, API 생기면 교체)
+ * - 가져다 쓰는 것: AdminCommunityTemplate (templates), getAdminCommunityCategories (api), adminBoardCategories (data — 실패 때만)
  * - 이 파일을 부르는 것: Next.js (주소 /community)
  * - 본보기: src/app/(admin)/permissions/page.tsx (#59)
  *
@@ -35,7 +36,9 @@
 import type { Metadata } from "next";
 // 운영 중 표 + 보관 표 + 추가 칸 묶음 (유일한 Client Component)
 import { AdminCommunityTemplate } from "@/features/admin/components/templates/AdminCommunityTemplate";
-// 임시 카테고리 7개
+// ★ 변경 (#24): 관리자 카테고리 API (서버에서만 실행)
+import { getAdminCommunityCategories } from "@/features/admin/api/admin-community-api";
+// 서버 목록을 못 받았을 때만 쓰는 임시 카테고리 7개
 import { adminBoardCategories } from "@/features/admin/data/admin-community";
 
 // 탭 제목: "커뮤니티 관리 | NIRVANA"
@@ -53,20 +56,32 @@ const ruleNotes = [
 ];
 
 // 이 주소의 화면. 이름 = Admin + 화면 이름 + Page
-export default function AdminCommunityPage() {
+export default async function AdminCommunityPage() {
+  // ★ 변경 (#24): 서버 목록을 먼저 받고, 못 받으면 임시 목록 + 안내 문장
+  const result = await getAdminCommunityCategories();
+  const categories = result.kind === "ok" ? result.data : adminBoardCategories;
+  const fallbackNotice =
+    result.kind === "ok"
+      ? null
+      : result.kind === "unauthorized"
+        ? "로그인이 만료되어 서버 목록을 불러오지 못했습니다. 다시 로그인해 주세요. 아래는 임시 목록입니다."
+        : "서버 목록을 불러오지 못했습니다. 아래는 임시 목록입니다.";
+
   return (
     // 본문: 여백 32px, 위에서 아래로(사이 24px) — 다른 관리자 화면과 같음
     <main className="flex flex-col gap-6 p-8">
       {/* 페이지 큰 제목 (Figma 글자 "커뮤니티 관리") */}
       <h1 className="text-display-30 font-bold text-ink">커뮤니티 관리</h1>
 
-      {/* 관리자 세션 연동 전에는 기존 임시 목록을 표시합니다. */}
-      <p role="status" className="text-label-13 text-muted">
-        관리자 세션 연동 전에는 임시 카테고리 목록을 표시합니다.
-      </p>
+      {/* ★ 변경 (#24): 서버 목록을 못 받았을 때만 안내합니다. */}
+      {fallbackNotice ? (
+        <p role="status" className="text-label-13 text-muted">
+          {fallbackNotice}
+        </p>
+      ) : null}
 
       {/* 운영 중 표 + 보관 표 + 추가 칸 */}
-      <AdminCommunityTemplate categories={adminBoardCategories} />
+      <AdminCommunityTemplate categories={categories} />
 
       {/* 규칙 안내 (Figma 회색 메모) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">
