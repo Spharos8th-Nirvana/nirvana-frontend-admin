@@ -94,6 +94,14 @@ export function toNotificationTemplateQuery(search: AdminNotificationTemplateSea
   return params.toString();
 }
 
+// ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지)
+// ②-2 검색 조건 → 주소 뒤에 그대로 붙일 글자. 예: "?channel=EMAIL", 모두 전체면 ""
+//    목록 표의 [수정] · [+ 템플릿 추가] 링크와, 편집 화면의 "돌아갈 목록 주소"에 씀 (공지의 noticeSearchSuffix 와 같은 역할)
+export function notificationTemplateSearchSuffix(search: AdminNotificationTemplateSearch): string {
+  const query = toNotificationTemplateQuery(search);
+  return query === "" ? "" : `?${query}`;
+}
+
 // ③ 검색 조건 → 맞는 템플릿만. 규칙은 바꾸기 전(묶음 부품 안에 있던 것)과 똑같습니다.
 //    조건이 빈 값("")이면 그 조건은 건너뜀
 export function filterNotificationTemplates(

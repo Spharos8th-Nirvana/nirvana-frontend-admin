@@ -11,6 +11,10 @@
  * - [사용 중지]/[사용] 은 위(묶음 부품)에 "이 줄의 active 를 뒤집어 주세요" 하고 알립니다.
  * - [+ 템플릿 추가]·[수정] 은 새 탭 링크입니다. (Figma 13-1 그림 이름에 "새 탭")
  *
+ * ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지)
+ * - 묶음 부품이 지금 검색 조건을 주소 글자(searchSuffix, 예: "?channel=EMAIL")로 넘겨줍니다.
+ *   [+ 템플릿 추가] · [수정] 링크 뒤에 붙여, 편집 화면의 [취소] · 위치 줄이 같은 검색 결과의 목록으로 돌아가게 합니다.
+ *
  * [작동 순서]
  * 1) 묶음 부품(AdminNotificationsTemplate)이 검색으로 걸러진 템플릿 목록과 "사용 여부를 바꾸면 부를 함수"를 넘겨줍니다.
  * 2) .map() 으로 줄을 그림. 채널 코드(EMAIL)는 이름표로 "이메일", 사용 여부는 "사용"/"미사용" 알약
@@ -37,9 +41,11 @@ import {
 import SelectField from "@/shared/components/ui/SelectField";
 
 // 받는 값: 템플릿 목록 / 사용 여부를 바꾸면 부를 함수
+// ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): + searchSuffix — 링크 뒤에 붙일 검색 조건 ("?channel=EMAIL", 조건이 없으면 "")
 type AdminNotificationTemplateTableProps = Readonly<{
   templates: AdminNotificationTemplate[];
   onToggleActive: (template: AdminNotificationTemplate) => void;
+  searchSuffix: string;
 }>;
 
 // 표 칸 이름 (Figma 13 순서. 마지막 "관리"는 버튼 칸)
@@ -58,6 +64,7 @@ const smallButtonClassName =
 export function AdminNotificationTemplateTable({
   templates,
   onToggleActive,
+  searchSuffix,
 }: AdminNotificationTemplateTableProps) {
   return (
     // 흰 카드 상자. aria-labelledby: 아래 h2 를 이 영역 이름으로 (화면 읽기 프로그램용)
@@ -75,7 +82,7 @@ export function AdminNotificationTemplateTable({
         <div className="rounded-md bg-primary text-white hover:bg-primary-hover">
           {/* target="_blank": 새 탭, rel="noopener noreferrer": 새 탭이 이 탭을 조종하지 못하게 하는 안전 설정 */}
           <Link
-            href="/notifications/new"
+            href={`/notifications/new${searchSuffix}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-block px-4 py-2 text-label-13 font-bold"
@@ -139,8 +146,9 @@ export function AdminNotificationTemplateTable({
                   <td className="px-3 py-3">
                     <div className="flex flex-wrap gap-2">
                       {/* 주소에 템플릿 id 가 들어감 → 수정 화면이 그 값으로 채워짐 */}
+                      {/* ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): 뒤에 검색 조건을 붙임 */}
                       <Link
-                        href={`/notifications/${template.id}/edit`}
+                        href={`/notifications/${template.id}/edit${searchSuffix}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className={smallButtonClassName}
