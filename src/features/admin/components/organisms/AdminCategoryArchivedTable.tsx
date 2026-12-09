@@ -42,6 +42,11 @@ const columnTitles = ["카테고리", "게시글 수", "관리"];
 const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle";
 
+const actionHeaderClassName =
+  "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+const actionCellClassName =
+  "sticky right-0 z-10 bg-surface px-3 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+
 // 이름 붙여 내보내기
 export function AdminCategoryArchivedTable({
   categories,
@@ -58,17 +63,22 @@ export function AdminCategoryArchivedTable({
         보관된 카테고리
       </h2>
 
-      {/* 넘치면 표만 옆으로 스크롤 */}
+      <p className="mb-2 text-label-12 text-muted md:hidden">
+        오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
+      </p>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-label-14 text-ink">
-          {/* 머리줄: 연한 배경 */}
           <thead className="bg-subtle">
             <tr>
               {columnTitles.map((title) => (
                 <th
                   key={title}
                   scope="col"
-                  className="px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  className={
+                    title === "관리"
+                      ? actionHeaderClassName
+                      : "px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  }
                 >
                   {title}
                 </th>
@@ -94,8 +104,7 @@ export function AdminCategoryArchivedTable({
                   {/* 게시글 수 (posts 에서 세는 값, 임시) — 보관해도 기존 글은 남음 */}
                   {/* ★ 변경 (2026-12-03): API 목록에는 게시글 수가 없어 "-" */}
                   <td className="px-3 py-3 tabular-nums">{category.postCount ?? "-"}</td>
-                  {/* [복원]: 운영 중 목록 맨 아래로 (묶음 부품이 처리) */}
-                  <td className="px-3 py-3">
+                  <td className={actionCellClassName}>
                     <button
                       type="button"
                       onClick={() => onRestore(category.id)}
