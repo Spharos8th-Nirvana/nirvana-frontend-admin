@@ -75,12 +75,13 @@ type EditorMessage = Readonly<{
   text: string;
 }>;
 
-// 화면 아래 규칙 안내 (Figma 에 메모가 없어, 이 화면에서 정한 것만 짧게 — 판단)
-const ruleNotes = [
-  "등록과 수정이 같은 화면입니다 (수정할 때는 기존 값이 채워짐)",
-  "숨김을 고르면 사용자 화면에 보이지 않습니다 (DB posts.hidden)",
-  "상단 고정 종료일은 비워 두면 계속 고정됩니다 (DB postPins.pinnedUntil)",
-];
+// ★ 변경 (2026-12-07 — 화면 메모 정리): 개발 · 검토용 메모(DB 표 이름 · Figma · 팀 확인 · 임시 상태)를 화면에서 빼고,
+//   관리자에게 필요한 안내만 짧게 남김. 뺀 메모는 아래 주석에 그대로 보관 (화면에는 안 보임)
+// 화면 아래 규칙 안내 (관리자용)
+const ruleNotes = ["등록과 수정이 같은 화면입니다 (수정할 때는 기존 값이 채워짐)"];
+// [화면에서 뺀 메모 — 보관] 아래 두 줄은 입력 칸 안내와 겹쳐서 뺌
+// - 숨김을 고르면 사용자 화면에 보이지 않습니다 (DB posts.hidden) — 공개 상태 칸 아래 안내와 같음
+// - 상단 고정 종료일은 비워 두면 계속 고정 (DB postPins.pinnedUntil) — 종료일 칸 이름에 이미 있음
 
 // 처음 입력값 상자를 만듭니다: 수정이면 그 FAQ 의 값, 등록이면 빈 값
 function createInitialValues(faq?: AdminFaq): AdminFaqFormValues {

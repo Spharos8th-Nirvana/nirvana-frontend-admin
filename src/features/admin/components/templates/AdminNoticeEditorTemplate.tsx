@@ -84,11 +84,12 @@ type EditorMessage = Readonly<{
   text: string;
 }>;
 
+// ★ 변경 (2026-12-07 — 화면 메모 정리): 말투만 관리자용으로 다듬음 (뺀 줄 없음)
 // 화면 아래 규칙 안내 (Figma 아래 메모를 화면용으로 나눔)
 const ruleNotes = [
   "등록과 수정이 같은 화면입니다 (수정할 때는 기존 값이 채워짐)",
-  "이미지는 본문에 함께 노출되고, 대표 이미지를 지정할 수 있음",
-  "상단 고정은 종료일이 지나면 자동으로 해제됨",
+  "사진은 본문과 함께 보이고, 대표 사진을 지정할 수 있습니다.",
+  "상단 고정은 종료일이 지나면 자동으로 해제됩니다.",
 ];
 
 // 화면 도우미: 목록 데이터의 날짜 글자("2026.12.31")를 날짜 입력칸 글자("2026-12-31")로 바꿈. 없으면 빈 글자
@@ -277,7 +278,7 @@ export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEdito
       {/* 미리보기가 열려 있을 때만 */}
       {isPreviewOpen && <AdminNoticePreview values={values} />}
 
-      {/* 규칙 안내 (Figma 아래 회색 메모) */}
+      {/* 규칙 안내 (관리자용) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">
         {ruleNotes.map((note) => (
           <li key={note}>· {note}</li>

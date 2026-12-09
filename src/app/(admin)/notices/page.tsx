@@ -63,11 +63,16 @@ export const metadata: Metadata = {
   title: "공지 관리",
 };
 
-// 아래 규칙 안내 글 (Figma 회색 메모 2줄)
+// ★ 변경 (2026-12-07 — 화면 메모 정리): 개발 · 검토용 메모(DB 표 이름 · Figma · 팀 확인 · 임시 상태)를 화면에서 빼고,
+//   관리자에게 필요한 안내만 짧게 남김. 뺀 메모는 아래 주석에 그대로 보관 (화면에는 안 보임)
+// 아래 규칙 안내 (관리자용)
 const ruleNotes = [
-  "공지 작성·수정은 넓은 별도 페이지(새 탭)에서 진행 / 공지는 관리자만 작성",
-  "고정 공지는 커뮤니티 전체 목록 맨 위에도 노출 / 고정 개수 제한 여부는 팀 결정 필요",
+  "공지 작성·수정은 새 탭에서 열립니다.",
+  "고정한 공지는 커뮤니티 목록 맨 위에도 보입니다.",
 ];
+// [화면에서 뺀 개발 메모 — 보관]
+// - 공지는 관리자만 작성 (Figma 회색 메모)
+// - 고정 개수 제한 여부는 팀 결정 필요
 
 // 이 주소의 화면. 이름 = Admin + 화면 이름 + Page
 // ★ 변경: async — searchParams(Promise)를 await 로 꺼내기 위해
@@ -95,7 +100,7 @@ export default async function AdminNoticesPage({ searchParams }: PageProps) {
         searchSuffix={noticeSearchSuffix(search)}
       />
 
-      {/* 규칙 안내 (Figma 회색 메모) */}
+      {/* 규칙 안내 (관리자용) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">
         {ruleNotes.map((note) => (
           <li key={note}>· {note}</li>

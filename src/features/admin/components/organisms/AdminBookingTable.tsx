@@ -60,7 +60,8 @@ const badgeNormalClassName = `${badgeBaseClassName} border border-border text-in
 const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60";
 // ★ 변경 (2026-12-03): [상세] 를 눌러도 아무 일이 없어 "누를 수 있는 것처럼" 보이던 문제 → 누를 수 없게(disabled) + 이유
-const DETAIL_NOT_READY = "예약 상세 화면은 아직 없어요 (Figma 에 없음, 팀 확인 필요)";
+// ★ 변경 (2026-12-08 — 화면 메모 정리 #60): 원래 "예약 상세 화면은 아직 없어요 (Figma 에 없음, 팀 확인 필요)"
+const DETAIL_NOT_READY = "예약 상세 화면은 준비 중이에요.";
 
 // 이름 붙여 내보내기
 export function AdminBookingTable({ bookings }: AdminBookingTableProps) {

@@ -46,12 +46,17 @@ export const metadata: Metadata = {
   title: "정책 관리",
 };
 
-// 아래 규칙 안내 글 (Figma 아래 메모 3줄 + 노란 메모를 화면용으로 줄임)
+// ★ 변경 (2026-12-07 — 화면 메모 정리): 개발 · 검토용 메모(DB 표 이름 · Figma · 팀 확인 · 임시 상태)를 화면에서 빼고,
+//   관리자에게 필요한 안내만 짧게 남김. 뺀 메모는 아래 주석에 그대로 보관 (화면에는 안 보임)
+// 아래 규칙 안내 (관리자용)
 const ruleNotes = [
-  "신고 숨김 기준은 대상 유형(게시글·댓글·후기)마다 하나. 바꾸면 수정한 관리자·시각이 기록되고, 이미 숨김된 글은 숨김 당시 기준이 따로 남습니다 (DB reportThresholds, reportTargets.hiddenThreshold)",
-  "결제·입금 기한은 DB 에 설정 표가 없어 이 화면에서 바꾸지 않습니다 — 지금은 신청 후 3시간 고정 (bookings.expiresAt, 가상계좌 dueDate 같은 값). 카드를 둘지는 팀 논의 필요",
-  "공통 취소·환불 기준은 없습니다 — 취소·환불 정책은 사찰·체험별로 사찰 운영자가 설정합니다 (DB cancellationPolicies)",
+  "신고 숨김 기준은 게시글·댓글·후기마다 하나입니다. 바꾸면 수정한 관리자와 시각이 기록되고, 이미 숨겨진 글은 그때 기준이 유지됩니다.",
+  "취소·환불 정책은 사찰·체험별로 사찰 운영자가 정합니다.",
 ];
+// [화면에서 뺀 개발 메모 — 보관]
+// - 숨김 기준 = DB reportThresholds, 숨김 당시 기준 = reportTargets.hiddenThreshold
+// - 결제 · 입금 기한은 DB 에 설정 표가 없어 이 화면에서 안 바꿈 — 지금은 신청 후 3시간 고정 (bookings.expiresAt, 가상계좌 dueDate). 카드를 둘지 팀 논의 필요
+// - 공통 취소 · 환불 기준 없음, 사찰 · 체험별 = DB cancellationPolicies (요구사항 A-014 와 다름 — API 요청서 2판 3-7)
 
 // 이 주소의 화면. 이름 = Admin + 화면 이름 + Page
 export default function AdminPoliciesPage() {
@@ -64,7 +69,7 @@ export default function AdminPoliciesPage() {
       {/* 신고 숨김 기준 표 + 정책 수정 칸 ([수정]·[저장]·[취소]는 화면 안에서 동작) */}
       <AdminPoliciesTemplate thresholds={adminReportThresholdPolicies} />
 
-      {/* 규칙 안내 (Figma 회색·노란 메모) */}
+      {/* 규칙 안내 (관리자용) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">
         {ruleNotes.map((note) => (
           <li key={note}>· {note}</li>
