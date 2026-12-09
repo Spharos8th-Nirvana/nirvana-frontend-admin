@@ -6,7 +6,8 @@
  *
  * [이 파일은 무엇인가]
  * - 프로그램 여러 개를 표로 보여 주는 부품입니다.
- * - 줄마다 [상세](모양만)와 [운영 중지] 또는 [운영 재개] 버튼이 있습니다.
+ * - 줄마다 [상세]와 [운영 중지] 또는 [운영 재개] 버튼이 있습니다.
+ *   ★ 변경 (2026-12-07 — 동작 없는 [상세] 끄기): [상세] 는 상세 화면이 아직 없어 누를 수 없게(disabled) 하고 이유를 보여 줍니다.
  *   버튼을 누르면 "이 프로그램이요!" 하고 위(묶음 부품)에 알리기만 합니다. 고른 것을 직접 기억하지는 않습니다.
  * - 고른 줄은 연한 배경으로 칠해서, 오른쪽 칸에 어떤 프로그램이 떠 있는지 알 수 있게 합니다.
  *
@@ -71,8 +72,14 @@ const badgeStrongClassName = `${badgeBaseClassName} bg-primary text-white`;
 const badgeNormalClassName = `${badgeBaseClassName} border border-border text-ink`;
 
 // 표 안 작은 버튼 공통 모양 (테두리 + 작은 글자, 마우스를 올리면 연한 배경)
+// ★ 변경 (2026-12-07 — 동작 없는 [상세] 끄기): + disabled 면 흐리게 · 마우스 모양 "금지"
 const smallButtonClassName =
-  "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle";
+  "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60";
+
+// ★ 변경 (2026-12-07 — 동작 없는 [상세] 끄기): [상세] 를 눌러도 아무 일이 없어 "누를 수 있는 것처럼" 보이던 문제 → 누를 수 없게(disabled) + 이유
+//   (예약 · 등록 사찰 표 [상세] 와 같은 방식 — 원본 #76, 새 Admin #42)
+// ★ 변경 (2026-12-08 — 화면 메모 정리 #60 과 맞춤): 원래 "프로그램 상세 화면은 아직 없어요 (팀 확인 필요)"
+const DETAIL_NOT_READY = "프로그램 상세 화면은 준비 중이에요.";
 
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminProgramTable } 로 씁니다.
 export function AdminProgramTable({
@@ -90,6 +97,11 @@ export function AdminProgramTable({
       <h2 id="admin-program-table-title" className="mb-4 text-body-15 font-bold text-ink">
         프로그램 목록
       </h2>
+
+      {/* ★ 변경 (2026-12-07 — 동작 없는 [상세] 끄기): [상세] 가 꺼진 이유를 화면 읽기 프로그램에 — 버튼들이 aria-describedby 로 이 숨은 글자(sr-only)를 가리킴 */}
+      <span id="admin-program-detail-note" className="sr-only">
+        {DETAIL_NOT_READY}
+      </span>
 
       {/* ★ 변경 (2026-11-30): 표는 카드 너비에 맞춘다. 이름은 칸 안에서 줄바꿈하고, 배지·버튼도 칸 안에서 다음 줄로 넘어가 가로 스크롤이 없게 함 */}
       <div className="overflow-x-auto">
@@ -177,8 +189,16 @@ export function AdminProgramTable({
                     {/* 버튼 두 개를 가로로, 사이 8px */}
                     {/* ★ 변경 (2026-11-30): flex-wrap — 버튼 두 개가 칸보다 넓으면 다음 줄로 */}
                     <div className="flex flex-wrap gap-2">
-                      {/* [상세]: 모양만 (프로그램 상세 화면은 범위 밖) */}
-                      <button type="button" className={smallButtonClassName}>
+                      {/* [상세]: 프로그램 상세 화면은 범위 밖 */}
+                      {/* ★ 변경 (2026-12-07 — 동작 없는 [상세] 끄기): disabled + title(마우스를 올리면 이유) + aria-describedby(표 위 숨은 글자) + aria-label(어떤 프로그램인지) */}
+                      <button
+                        type="button"
+                        disabled
+                        title={DETAIL_NOT_READY}
+                        aria-label={`${program.name} 상세`}
+                        aria-describedby="admin-program-detail-note"
+                        className={smallButtonClassName}
+                      >
                         상세
                       </button>
                       {/* [운영 중지]/[운영 재개]: 누르면 이 프로그램을 위에 알림 → 오른쪽 두 칸에 표시 */}

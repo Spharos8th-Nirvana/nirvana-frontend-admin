@@ -9,6 +9,7 @@
  * - [미리보기] 는 아래 카드를 열고 닫습니다.
  * - [저장] 은 비어 있으면 빨간 안내, 다 채우면 "저장되지 않습니다" 안내만 합니다.
  * - [취소] 는 알림 관리 목록으로 갑니다.
+ *   ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): 전에는 늘 "/notifications"(전체 목록). 이제 페이지가 넘긴 listHref(검색 조건을 지닌 목록 주소)로 갑니다.
  * - ★ 변경 (2026-12-05, 새 Admin #38): 입력이 처음 값과 달라졌으면, 탭 닫기 · 새로고침 · [취소] · 메뉴 이동 전에
  *   "저장하지 않은 내용이 있어요" 확인을 받습니다 (utils/use-unsaved-changes-warning.ts). 서버 저장이 없어
  *   [저장]을 눌러도 경고는 남습니다 — 저장 API 를 연결할 때 저장 성공 뒤 경고를 끄도록 바꿉니다
@@ -51,7 +52,9 @@ import {
 import { useUnsavedChangesWarning } from "@/features/admin/utils/use-unsaved-changes-warning";
 
 // 받는 값: template = 수정할 템플릿 (등록일 때는 안 넘김)
+// ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): + listHref — [취소]가 돌아갈 목록 주소 (예: "/notifications?channel=EMAIL")
 type AdminNotificationEditorTemplateProps = Readonly<{
+  listHref: string;
   template?: AdminNotificationTemplate;
 }>;
 
@@ -81,6 +84,7 @@ function createInitialValues(template?: AdminNotificationTemplate): AdminNotific
 
 // 이름 붙여 내보내기
 export function AdminNotificationEditorTemplate({
+  listHref,
   template,
 }: AdminNotificationEditorTemplateProps) {
   // 입력값 상자. useState(함수): 처음 한 번만 createInitialValues 를 실행
@@ -172,8 +176,9 @@ export function AdminNotificationEditorTemplate({
           미리보기
         </button>
         {/* [취소]: 알림 관리 목록으로 */}
+        {/* ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): "/notifications" → listHref (같은 검색 결과의 목록으로 돌아감) */}
         <Link
-          href="/notifications"
+          href={listHref}
           className="rounded-md border border-border px-4 py-2 text-label-14 text-ink hover:bg-subtle"
         >
           취소
