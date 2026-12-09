@@ -59,9 +59,4 @@ export type AdminBoardCategory = {
   postCount?: number;
 };
 
-/**
- * ★ 변경 (2026-12-03): 화면 목록을 어디서 받았는지
- * - "api": 백엔드 관리자 카테고리 API (GET /api/v1/admin/boards/{boardCode}/categories)
- * - "temp": 임시 데이터 (data/admin-community.ts) — API 설정이 없거나, 부르다 실패했을 때
- */
-export type AdminCategorySource = "api" | "temp";
+// ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김): 쓰이지 않던 AdminCategorySource 타입을 지움 (#73 에서 만들었으나 어디서도 쓰지 않음)
