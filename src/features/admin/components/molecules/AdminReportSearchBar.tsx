@@ -111,11 +111,14 @@ export function AdminReportSearchBar({ values }: Readonly<{ values: AdminReportS
       action="/reports"
       role="search"
       aria-label="신고 검색"
-      className="flex flex-wrap items-end gap-4 rounded-xl border border-border bg-surface p-5"
+      className="flex min-w-0 max-w-full flex-col gap-4 rounded-xl border border-border bg-surface p-5 sm:flex-row sm:flex-wrap sm:items-end"
     >
       {/* ── 선택칸 3개 ── 같은 모양이라 목록 하나를 .map() 으로 그림, 각 176px */}
       {selectFields.map((field) => (
-        <div key={field.id} className="flex w-44 flex-col gap-2">
+        <div
+          key={field.id}
+          className="flex w-full min-w-0 basis-[calc(50%-0.5rem)] flex-col gap-2 sm:w-44 sm:basis-auto"
+        >
           {/* 칸 이름표 */}
           <label htmlFor={field.id} className="text-label-13 text-muted">
             {field.label}
@@ -133,15 +136,15 @@ export function AdminReportSearchBar({ values }: Readonly<{ values: AdminReportS
 
       {/* ── 기간 입력칸 ── 남는 너비를 가장 많이, 최소 176px (Figma 빈 칸 하나) */}
       {/* ★ 변경 (2026-12-03): 글자 칸 하나 → 날짜 칸 두 개(시작일 ~ 끝일). 최종 신고일로 거름 */}
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex min-w-0 w-full basis-full flex-col gap-2">
         <legend className="mb-2 text-label-13 text-muted">기간 (최종 신고일)</legend>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <input
             type="date"
             name="from"
             defaultValue={values.from}
             aria-label="기간 시작일"
-            className="h-12 rounded-md border border-border bg-white px-3 text-sm text-ink outline-none focus:border-primary"
+            className="h-12 min-w-0 flex-1 basis-[7.5rem] rounded-md border border-border bg-white px-2 text-sm text-ink outline-none focus:border-primary"
           />
           <span aria-hidden="true" className="text-muted">
             ~
@@ -151,7 +154,7 @@ export function AdminReportSearchBar({ values }: Readonly<{ values: AdminReportS
             name="to"
             defaultValue={values.to}
             aria-label="기간 끝일"
-            className="h-12 rounded-md border border-border bg-white px-3 text-sm text-ink outline-none focus:border-primary"
+            className="h-12 min-w-0 flex-1 basis-[7.5rem] rounded-md border border-border bg-white px-2 text-sm text-ink outline-none focus:border-primary"
           />
         </div>
       </fieldset>

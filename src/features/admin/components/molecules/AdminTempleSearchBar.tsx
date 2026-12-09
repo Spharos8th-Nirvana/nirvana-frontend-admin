@@ -128,11 +128,11 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
       action="/operators/temples"
       role="search"
       aria-label="등록 사찰 검색"
-      className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-5 xl:flex-nowrap"
+      className="flex min-w-0 max-w-full flex-col gap-3 rounded-xl border border-border bg-surface p-5 sm:flex-row sm:flex-wrap sm:items-end xl:flex-nowrap"
     >
       {/* ── 검색어 칸 ── */}
       {/* min-w-0 flex-1: 남는 너비를 쓰되, 한 줄일 때는 다른 칸에 밀려 줄어들 수 있음 */}
-      <div className="flex min-w-0 flex-1 basis-40 flex-col gap-2">
+      <div className="flex min-w-0 w-full basis-full flex-col gap-2 sm:flex-1 sm:basis-40">
         {/* label: 칸 이름표 (Figma 글자 "검색"). htmlFor 와 아래 input 의 id 가 같아야 서로 연결됩니다 */}
         <label htmlFor="admin-temple-keyword" className="text-label-13 text-muted">
           검색
@@ -151,7 +151,7 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
 
       {/* ── 지역 선택칸 ── */}
       {/* ★ 변경 (Issue #38): w-36(144px) → w-28(112px). 시·도 이름이 두 글자라 좁아도 "전체"·"서울" 등이 다 보임 */}
-      <div className="flex w-28 shrink-0 flex-col gap-2">
+      <div className="flex w-full min-w-0 basis-[calc(50%-0.375rem)] flex-col gap-2 sm:w-28 sm:basis-auto sm:shrink-0">
         {/* 칸 이름표 (Figma 글자 "지역") */}
         <label htmlFor="admin-temple-region" className="text-label-13 text-muted">
           지역
@@ -170,7 +170,7 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
 
       {/* ── 운영 상태 선택칸 ── */}
       {/* ★ 변경 (Issue #38): w-40(160px) → w-32(128px). 가장 긴 선택지 "운영 중"·"비활성"도 다 보임 */}
-      <div className="flex w-32 shrink-0 flex-col gap-2">
+      <div className="flex w-full min-w-0 basis-[calc(50%-0.375rem)] flex-col gap-2 sm:w-32 sm:basis-auto sm:shrink-0">
         {/* 칸 이름표 (Figma 글자 "운영 상태") */}
         <label htmlFor="admin-temple-status" className="text-label-13 text-muted">
           운영 상태
@@ -187,7 +187,7 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
 
       {/* ── 정렬 선택칸 ── */}
       {/* ★ 변경 (Issue #38): w-40(160px) → w-32(128px). "최신 등록순"이 화살표와 겹치지 않는 폭 */}
-      <div className="flex w-32 shrink-0 flex-col gap-2">
+      <div className="flex w-full min-w-0 basis-[calc(50%-0.375rem)] flex-col gap-2 sm:w-32 sm:basis-auto sm:shrink-0">
         {/* 칸 이름표 (Figma 글자 "정렬") */}
         <label htmlFor="admin-temple-sort" className="text-label-13 text-muted">
           정렬
@@ -205,7 +205,7 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
       {/* ── 등록 기간 (시작일 ~ 종료일) ── */}
       {/* fieldset: 서로 관련된 입력칸 여러 개를 하나로 묶는 태그 (날짜 칸 2개를 "등록 기간" 하나로 묶음) */}
       {/* legend: fieldset 의 이름표. 화면 읽기 프로그램이 "등록 기간" 묶음이라고 읽어 줌 */}
-      <fieldset className="flex shrink-0 flex-col gap-2">
+      <fieldset className="flex min-w-0 w-full basis-full flex-col gap-2 sm:w-auto sm:shrink-0 sm:basis-auto">
         <legend className="mb-2 text-label-13 text-muted">등록 기간</legend>
         {/* 날짜 칸 2개와 "~" 를 가로로 나란히 (items-center: 세로 가운데 맞춤, gap-2: 사이 8px) */}
         <div className="flex items-center gap-2">
@@ -216,7 +216,7 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
             name="from"
             defaultValue={values.from}
             aria-label="등록 기간 시작일"
-            className={`${inputClassName} w-36`}
+            className={`${inputClassName} min-w-0 flex-1 basis-[7.5rem] px-2`}
           />
           {/* 두 날짜 사이의 "~" (부터 ~ 까지). aria-hidden: 화면 읽기 프로그램은 읽지 않게 함 (꾸밈 글자) */}
           <span aria-hidden="true" className="text-muted">
@@ -228,7 +228,7 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
             name="to"
             defaultValue={values.to}
             aria-label="등록 기간 종료일"
-            className={`${inputClassName} w-36`}
+            className={`${inputClassName} min-w-0 flex-1 basis-[7.5rem] px-2`}
           />
         </div>
       </fieldset>

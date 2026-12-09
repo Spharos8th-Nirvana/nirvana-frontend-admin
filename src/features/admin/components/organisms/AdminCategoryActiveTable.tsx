@@ -72,6 +72,11 @@ const smallButtonClassName =
 const arrowButtonClassName =
   "size-7 rounded-md border border-border text-label-12 text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-30";
 
+// ★ 변경 (2026-12-08 — H+C-2): 꺼진 버튼에 마우스를 올리면 이유를 보여 줍니다.
+const orderSaveUnavailable = "순서를 바꾼 뒤에 눌러 주세요.";
+const moveUpUnavailable = "맨 위 항목이라 더 위로 옮길 수 없어요.";
+const moveDownUnavailable = "맨 아래 항목이라 더 아래로 옮길 수 없어요.";
+
 // ★ 변경 (2026-12-07 — 중간 폭 관리 칸 고정)
 const actionHeaderClassName =
   "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
@@ -122,6 +127,7 @@ export function AdminCategoryActiveTable({
             type="button"
             onClick={onSaveOrder}
             disabled={!hasOrderChanges}
+            title={!hasOrderChanges ? orderSaveUnavailable : undefined}
             className="rounded-md bg-primary px-4 py-2 text-label-13 font-bold whitespace-nowrap text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
             순서 저장
@@ -189,6 +195,7 @@ export function AdminCategoryActiveTable({
                           type="button"
                           onClick={() => onMove(category.id, -1)}
                           disabled={index === 0}
+                          title={index === 0 ? moveUpUnavailable : undefined}
                           aria-label={`${category.name} 위로`}
                           className={arrowButtonClassName}
                         >
@@ -198,6 +205,7 @@ export function AdminCategoryActiveTable({
                           type="button"
                           onClick={() => onMove(category.id, 1)}
                           disabled={index === categories.length - 1}
+                          title={index === categories.length - 1 ? moveDownUnavailable : undefined}
                           aria-label={`${category.name} 아래로`}
                           className={arrowButtonClassName}
                         >
