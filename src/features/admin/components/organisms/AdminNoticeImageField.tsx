@@ -221,10 +221,8 @@ export function AdminNoticeImageField({
       </p>
 
       {/* 쓰는 법 안내 */}
-      <p className="text-label-12 text-muted">
-        그림을 누르면 대표 이미지로 지정됩니다. 지금은 이 화면에서 미리 보기만 하고 서버로 보내지
-        않습니다.
-      </p>
+      {/* ★ 변경 (2026-12-07 — 화면 메모 정리): "지금은 이 화면에서 미리 보기만 하고 서버로 보내지 않습니다" 는 개발 상태라 뺌 (사진 올리기는 API 연결 때) */}
+      <p className="text-label-12 text-muted">그림을 누르면 대표 이미지로 지정됩니다.</p>
     </fieldset>
   );
 }

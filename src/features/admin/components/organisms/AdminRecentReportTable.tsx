@@ -20,6 +20,14 @@
  * 2) 모든 대상의 신고를 한 줄 목록으로 펼치면서(flatMap), 각 신고가 그 대상의 몇 번째 신고인지 셉니다.
  * 3) 신고 일시가 늦은 순서로 정렬해 앞 6개만 그립니다.
  *
+ * [★ 변경 — 2026-12-07 표가 카드보다 넓던 문제]
+ * - 모든 칸이 한 줄(whitespace-nowrap)이라 표는 최소 664px 이 필요했는데, 1366px 화면의 카드 안쪽은 606px 이라
+ *   표가 58px 넘쳐 옆으로 밀어야 했습니다 (1024px +17, 700px +85 — Orca 측정).
+ * - 칸 내용은 그대로 두고 글자 모양만 줄였습니다:
+ *     신고 일시 = 날짜 / 시간 두 줄, 대상 내용 = 최대 160px → 128px (넘치면 … 그대로),
+ *     신고 유형 · 신고자 = 길 때만 띄어쓰기에서 줄바꿈 (break-keep: "사찰 운영자" → "사찰 / 운영자")
+ * - 칸 이름(머리줄)은 그대로 한 줄입니다.
+ *
  * [연결점]
  * - 가져다 쓰는 것: AdminReportTarget 타입, 이름표 목록 3개 (types/admin-report.ts)
  * - 이 부품을 부르는 곳: src/app/(admin)/reports/page.tsx (묶음 부품의 children 으로 넘김)
@@ -106,23 +114,35 @@ export function AdminRecentReportTable({ targets }: AdminRecentReportTableProps)
               return (
                 <tr key={report.id} className="border-b border-border">
                   {/* 신고 일시 */}
-                  <td className="px-3 py-3 whitespace-nowrap tabular-nums">{report.reportedAt}</td>
+                  {/* ★ 변경 (2026-12-07 — 표 넓이 줄이기): "2026.11.29 21:10" 을 띄어쓰기에서 나눠 날짜 / 시간 두 줄로 */}
+                  {/* (데이터는 그대로, 보여 주는 모양만. 각 줄은 whitespace-nowrap 으로 중간에서 안 끊김) */}
+                  <td className="px-3 py-3 tabular-nums">
+                    {report.reportedAt.split(" ").map((part) => (
+                      <span key={part} className="block whitespace-nowrap">
+                        {part}
+                      </span>
+                    ))}
+                  </td>
                   {/* 대상 유형 배지 */}
                   <td className="px-3 py-3">
                     <span className={badgeNormalClassName}>
                       {adminReportTargetTypeLabels[target.targetType]}
                     </span>
                   </td>
-                  {/* 대상 내용 (한 줄로 자르기, 최대 160px — 1440px 에서 표가 카드 안에 들어가게) */}
-                  <td className="max-w-40 px-3 py-3">
+                  {/* 대상 내용 (한 줄로 자르기) */}
+                  {/* ★ 변경 (2026-12-07 — 표 넓이 줄이기): 최대 160px(max-w-40) → 128px(max-w-32). 넘치는 글자는 … 로 (truncate 그대로) */}
+                  <td className="max-w-32 px-3 py-3">
                     <span className="block truncate">{target.contentPreview}</span>
                   </td>
                   {/* 신고 유형 */}
-                  <td className="px-3 py-3 whitespace-nowrap">
+                  {/* ★ 변경 (2026-12-07 — 표 넓이 줄이기): whitespace-nowrap → break-keep */}
+                  {/* break-keep: 한글을 글자 중간이 아니라 띄어쓰기에서만 줄바꿈 ("음란·선정적 내용" → "음란·선정적 / 내용") */}
+                  <td className="px-3 py-3 break-keep">
                     {adminReportReasonLabels[report.reasonType]}
                   </td>
                   {/* 신고자 구분 */}
-                  <td className="px-3 py-3 whitespace-nowrap">
+                  {/* ★ 변경 (2026-12-07 — 표 넓이 줄이기): 위와 같음 ("사찰 운영자" → "사찰 / 운영자") */}
+                  <td className="px-3 py-3 break-keep">
                     {adminReporterTypeLabels[report.reporterType]}
                   </td>
                   {/* 처리 결과 배지 (화면 계산) */}

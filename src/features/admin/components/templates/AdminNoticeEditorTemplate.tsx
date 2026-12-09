@@ -84,11 +84,12 @@ type EditorMessage = Readonly<{
   text: string;
 }>;
 
+// ★ 변경 (2026-12-07 — 화면 메모 정리): 말투만 관리자용으로 다듬음 (뺀 줄 없음)
 // 화면 아래 규칙 안내 (Figma 아래 메모를 화면용으로 나눔)
 const ruleNotes = [
   "등록과 수정이 같은 화면입니다 (수정할 때는 기존 값이 채워짐)",
-  "이미지는 본문에 함께 노출되고, 대표 이미지를 지정할 수 있음",
-  "상단 고정은 종료일이 지나면 자동으로 해제됨",
+  "사진은 본문과 함께 보이고, 대표 사진을 지정할 수 있습니다.",
+  "상단 고정은 종료일이 지나면 자동으로 해제됩니다.",
 ];
 
 // 화면 도우미: 목록 데이터의 날짜 글자("2026.12.31")를 날짜 입력칸 글자("2026-12-31")로 바꿈. 없으면 빈 글자
@@ -205,7 +206,9 @@ export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEdito
     // 모두 채웠음: 저장은 아직 없다고 알림
     setMessage({
       kind: "info",
-      text: `입력을 확인했습니다. 지금은 화면만 만든 단계라 ${isEdit ? "수정" : "등록"}한 내용이 저장되지는 않습니다.`,
+      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "지금은 화면만 만든 단계라 … 저장되지는 않습니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
+      // ★ 변경 (2026-12-08 — PR #64 리뷰 반영): 저장 API 연결 전이라 실제 서비스에 반영되지 않는다는 사실을 함께 안내 (미현 님 리뷰: 운영자가 실제로 반영됐다고 오해할 수 있음)
+      text: "입력을 확인했습니다. 실제 서비스에는 아직 반영되지 않습니다.",
     });
   }
 
@@ -275,7 +278,7 @@ export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEdito
       {/* 미리보기가 열려 있을 때만 */}
       {isPreviewOpen && <AdminNoticePreview values={values} />}
 
-      {/* 규칙 안내 (Figma 아래 회색 메모) */}
+      {/* 규칙 안내 (관리자용) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">
         {ruleNotes.map((note) => (
           <li key={note}>· {note}</li>

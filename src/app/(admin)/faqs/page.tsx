@@ -55,11 +55,10 @@ export default function AdminFaqsPage() {
       {/* 자주 묻는 질문 목록 + 숨김 목록 ([숨김]/[게시] 는 화면 안에서 동작) */}
       <AdminFaqsTemplate faqs={adminFaqs} />
 
-      {/* 안내 (Figma 에 없는 탭을 뺀 이유) */}
-      <p className="text-label-12 text-muted">
-        · QnA 답변 탭은 DB 설계에 저장할 곳이 없어 팀 확인 뒤 만듭니다. FAQ 등록·수정은 별도 화면(새
-        탭)에서 진행합니다.
-      </p>
+      {/* 안내 (관리자용) */}
+      {/* ★ 변경 (2026-12-07 — 화면 메모 정리): 앞 문장 "QnA 답변 탭은 DB 설계에 저장할 곳이 없어 팀 확인 뒤 만듭니다" 는 개발 메모라 화면에서 뺌 */}
+      {/*   (Figma 의 QnA 답변 탭은 DDL 에 표가 없어 만들지 않음 — 팀 확인 필요, 요청서 2판 4장) */}
+      <p className="text-label-12 text-muted">· FAQ 등록·수정은 새 탭에서 열립니다.</p>
     </main>
   );
 }
