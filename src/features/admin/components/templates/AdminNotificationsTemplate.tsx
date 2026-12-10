@@ -121,6 +121,9 @@ export function AdminNotificationsTemplate({
   const [tab, setTab] = useState<Tab>("templates");
   // ② 템플릿 목록 (사용 여부를 바꾸면 새 목록으로)
   const [templateList, setTemplateList] = useState(templates);
+  // ★ 변경 (2026-12-10 — PR #77 검사): [사용 중지]/[사용] 서버 저장이 실패했을 때 보여 줄 안내 글.
+  //   예전에는 실패해도 아무 말 없이 끝나 왜 안 바뀌었는지 알 수 없었음
+  const [toggleError, setToggleError] = useState<string | null>(null);
 
   // ★ 변경 (2026-12-04): ③ 템플릿 검색칸에 적는 중인 값.
   //   [검색]으로 확정한 값(예전 templateQuery 기억 상자)은 지웠습니다 — 이제 확정한 값 = 주소의 조건(templateSearch)
@@ -158,9 +161,14 @@ export function AdminNotificationsTemplate({
       );
       return;
     }
+    setToggleError(null);
     startTransition(async () => {
       const result = await toggleNotificationTemplateActiveAction(target.id, nextActive);
-      if (!result.ok) return;
+      if (!result.ok) {
+        // ★ 변경 (2026-12-10 — PR #77 검사): 실패 이유를 표 위에 보여 줌 (줄은 바꾸지 않음)
+        setToggleError(`"${target.title}" 의 사용 여부를 바꾸지 못했습니다. ${result.message}`);
+        return;
+      }
       setTemplateList((current) =>
         current.map((item) => (item.id === target.id ? { ...item, active: nextActive } : item)),
       );
@@ -301,6 +309,12 @@ export function AdminNotificationsTemplate({
               검색
             </button>
           </form>
+          {/* ★ 변경 (2026-12-10 — PR #77 검사): [사용 중지]/[사용] 실패 안내. role="status" = 화면 읽기 프로그램도 읽어 줌 */}
+          {toggleError !== null ? (
+            <p role="status" className="text-label-13 text-error">
+              {toggleError}
+            </p>
+          ) : null}
           {/* 걸러진 템플릿 표 */}
           {/* ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): searchSuffix — 링크에 붙일 검색 조건 */}
           <AdminNotificationTemplateTable

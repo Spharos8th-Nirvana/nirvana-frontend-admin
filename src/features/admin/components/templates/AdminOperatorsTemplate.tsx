@@ -67,7 +67,10 @@ type AdminOperatorsTemplateProps = Readonly<{
 }>;
 
 // 이름 붙여 내보내기: 페이지에서 import { AdminOperatorsTemplate } 로 가져다 씁니다.
-export function AdminOperatorsTemplate({ applications, apiConnected }: AdminOperatorsTemplateProps) {
+export function AdminOperatorsTemplate({
+  applications,
+  apiConnected,
+}: AdminOperatorsTemplateProps) {
   // 기억 상자 만들기
   // selectedApplicationId: 지금 상자에 든 값 (지금 고른 신청 번호)
   // setSelectedApplicationId: 상자 값을 바꾸는 함수 (바꾸면 화면이 다시 그려짐)
@@ -101,7 +104,10 @@ export function AdminOperatorsTemplate({ applications, apiConnected }: AdminOper
       />
 
       {/* 오른쪽: 입점 신청 검토 칸. 지금 고른 신청(없으면 null)을 넘겨줌 */}
-      <AdminOperatorApplicationReviewPanel application={selectedApplication} apiConnected={apiConnected} />
+      <AdminOperatorApplicationReviewPanel
+        application={selectedApplication}
+        apiConnected={apiConnected}
+      />
     </div>
   );
 }

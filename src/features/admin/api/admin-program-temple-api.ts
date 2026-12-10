@@ -263,15 +263,19 @@ function toSchedule(item: unknown): AdminProgramSchedule | null {
 export function getAdminTempleApprovalRequest(
   approvalRequestUuid: string,
 ): Promise<AdminApiResult<AdminOperatorApplication>> {
-  return adminApiGet(`/api/v1/admin/temples/approval-requests/${approvalRequestUuid}`).then((result) => {
-    if (result.kind !== "ok") return result;
-    const application = toApprovalApplication(result.data);
-    if (!application) return { kind: "unavailable" };
-    return { kind: "ok", data: application };
-  });
+  return adminApiGet(`/api/v1/admin/temples/approval-requests/${approvalRequestUuid}`).then(
+    (result) => {
+      if (result.kind !== "ok") return result;
+      const application = toApprovalApplication(result.data);
+      if (!application) return { kind: "unavailable" };
+      return { kind: "ok", data: application };
+    },
+  );
 }
 
-function parseApprovalResult(result: AdminApiResult<unknown>): AdminApiResult<AdminOperatorApplication> {
+function parseApprovalResult(
+  result: AdminApiResult<unknown>,
+): AdminApiResult<AdminOperatorApplication> {
   if (result.kind !== "ok") return result;
   const application = toApprovalApplication(result.data);
   if (!application) return { kind: "unavailable" };

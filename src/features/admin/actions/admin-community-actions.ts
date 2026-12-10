@@ -36,21 +36,27 @@ export async function saveCommunityCategoryOrderAction(
   updates: ReadonlyArray<{ categoryUuid: string; sortOrder: number }>,
 ): Promise<AdminActionResult> {
   for (const item of updates) {
-    const result = await updateAdminCommunityCategory(item.categoryUuid, { sortOrder: item.sortOrder });
+    const result = await updateAdminCommunityCategory(item.categoryUuid, {
+      sortOrder: item.sortOrder,
+    });
     if (result.kind !== "ok") return fromApiResult(result, FAIL);
   }
   revalidatePath(PATH);
   return { ok: true };
 }
 
-export async function archiveCommunityCategoryAction(categoryUuid: string): Promise<AdminActionResult> {
+export async function archiveCommunityCategoryAction(
+  categoryUuid: string,
+): Promise<AdminActionResult> {
   const result = await archiveAdminCommunityCategory(categoryUuid);
   if (result.kind !== "ok") return fromApiResult(result, FAIL);
   revalidatePath(PATH);
   return { ok: true };
 }
 
-export async function restoreCommunityCategoryAction(categoryUuid: string): Promise<AdminActionResult> {
+export async function restoreCommunityCategoryAction(
+  categoryUuid: string,
+): Promise<AdminActionResult> {
   const result = await restoreAdminCommunityCategory(categoryUuid);
   if (result.kind !== "ok") return fromApiResult(result, FAIL);
   revalidatePath(PATH);

@@ -90,11 +90,9 @@ export default async function AdminCommunityPage() {
       ) : null}
 
       {/* 운영 중 표 + 보관 표 + 추가 칸 */}
-      <AdminCommunityTemplate
-        key={categories.map((item) => `${item.id}:${item.sortOrder}:${item.active}:${item.name}`).join("|")}
-        categories={categories}
-        apiConnected={result.kind === "ok"}
-      />
+      {/* ★ 변경 (2026-12-10 — PR #77 검사): 목록 내용으로 만든 key 를 뺌. 저장 성공 뒤 목록이 바뀌면
+          부품이 통째로 새로 만들어져 "저장했습니다" 안내까지 지워졌음. 목록 맞추기는 부품 안에서 함 */}
+      <AdminCommunityTemplate categories={categories} apiConnected={result.kind === "ok"} />
 
       {/* 규칙 안내 (관리자용) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">

@@ -56,9 +56,10 @@ export function createAdminCommunityCategory(
   name: string,
   sortOrder: number,
 ): Promise<AdminApiResult<AdminBoardCategory>> {
-  return adminApiPost(`/api/v1/admin/boards/${COMMUNITY_BOARD_CODE}/categories`, { name, sortOrder }).then(
-    parseCategoryResult,
-  );
+  return adminApiPost(`/api/v1/admin/boards/${COMMUNITY_BOARD_CODE}/categories`, {
+    name,
+    sortOrder,
+  }).then(parseCategoryResult);
 }
 
 export function updateAdminCommunityCategory(
@@ -69,11 +70,15 @@ export function updateAdminCommunityCategory(
 }
 
 export function archiveAdminCommunityCategory(categoryUuid: string): Promise<AdminApiResult<null>> {
-  return adminApiPost(`/api/v1/admin/categories/${categoryUuid}/archive`) as Promise<AdminApiResult<null>>;
+  return adminApiPost(`/api/v1/admin/categories/${categoryUuid}/archive`) as Promise<
+    AdminApiResult<null>
+  >;
 }
 
 export function restoreAdminCommunityCategory(categoryUuid: string): Promise<AdminApiResult<null>> {
-  return adminApiPost(`/api/v1/admin/categories/${categoryUuid}/restore`) as Promise<AdminApiResult<null>>;
+  return adminApiPost(`/api/v1/admin/categories/${categoryUuid}/restore`) as Promise<
+    AdminApiResult<null>
+  >;
 }
 
 export type AdminBoardPermissions = Readonly<{
@@ -127,5 +132,7 @@ export function updateAdminBoard(
 }
 
 export function deactivateAdminBoard(boardCode: string): Promise<AdminApiResult<null>> {
-  return adminApiPost(`/api/v1/admin/boards/${boardCode}/deactivate`) as Promise<AdminApiResult<null>>;
+  return adminApiPost(`/api/v1/admin/boards/${boardCode}/deactivate`) as Promise<
+    AdminApiResult<null>
+  >;
 }

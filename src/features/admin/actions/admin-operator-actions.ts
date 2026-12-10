@@ -17,7 +17,12 @@ export async function approveOperatorApplicationAction(
   approvalRequestUuid: string,
 ): Promise<AdminActionResult<AdminOperatorApplication>> {
   const session = await getAdminSession();
-  if (!session) return { ok: false, reason: "unauthorized", message: "로그인이 만료되었습니다. 다시 로그인해 주세요." };
+  if (!session)
+    return {
+      ok: false,
+      reason: "unauthorized",
+      message: "로그인이 만료되었습니다. 다시 로그인해 주세요.",
+    };
   const result = await approveAdminTempleApprovalRequest(approvalRequestUuid, session.accountId);
   if (result.kind === "ok") revalidatePath(PATH);
   return fromApiResult(result, FAIL);
@@ -28,10 +33,20 @@ export async function rejectOperatorApplicationAction(
   rejectReason: string,
 ): Promise<AdminActionResult<AdminOperatorApplication>> {
   const trimmed = rejectReason.trim();
-  if (trimmed === "") return { ok: false, reason: "validation", message: "반려 사유를 입력해 주세요." };
+  if (trimmed === "")
+    return { ok: false, reason: "validation", message: "반려 사유를 입력해 주세요." };
   const session = await getAdminSession();
-  if (!session) return { ok: false, reason: "unauthorized", message: "로그인이 만료되었습니다. 다시 로그인해 주세요." };
-  const result = await rejectAdminTempleApprovalRequest(approvalRequestUuid, session.accountId, trimmed);
+  if (!session)
+    return {
+      ok: false,
+      reason: "unauthorized",
+      message: "로그인이 만료되었습니다. 다시 로그인해 주세요.",
+    };
+  const result = await rejectAdminTempleApprovalRequest(
+    approvalRequestUuid,
+    session.accountId,
+    trimmed,
+  );
   if (result.kind === "ok") revalidatePath(PATH);
   return fromApiResult(result, FAIL);
 }

@@ -65,6 +65,8 @@ export function AdminProgramsTemplate({ programs, apiConnected }: AdminProgramsT
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
   const [schedules, setSchedules] = useState<AdminProgramSchedule[] | null>(null);
   const [schedulesLoading, setSchedulesLoading] = useState(false);
+  // ★ 변경 (2026-12-10 — PR #77 검사): 회차를 못 불러왔는지. 예전에는 실패해도 빈 목록이라 "등록된 회차가 없습니다" 로 잘못 보였음
+  const [schedulesFailed, setSchedulesFailed] = useState(false);
   const [, startTransition] = useTransition();
 
   // 기억한 번호로 목록에서 그 프로그램 찾기 (없으면 null)
@@ -78,11 +80,16 @@ export function AdminProgramsTemplate({ programs, apiConnected }: AdminProgramsT
       return;
     }
     setSchedulesLoading(true);
+    setSchedulesFailed(false);
     startTransition(async () => {
       const result = await loadProgramSchedulesAction(program.id);
       setSchedulesLoading(false);
       if (result.ok) setSchedules(result.data ?? []);
-      else setSchedules([]);
+      else {
+        // ★ 변경 (2026-12-10 — PR #77 검사): 실패를 따로 표시 → 회차 칸이 "불러오지 못했습니다" 를 보여 줌
+        setSchedules([]);
+        setSchedulesFailed(true);
+      }
     });
   }
 
@@ -90,6 +97,8 @@ export function AdminProgramsTemplate({ programs, apiConnected }: AdminProgramsT
   function handleCancel() {
     setSelectedProgramId(null);
     setSchedules(null);
+    // ★ 변경 (2026-12-10 — PR #77 검사): 실패 표시도 지움
+    setSchedulesFailed(false);
   }
 
   return (
@@ -115,6 +124,7 @@ export function AdminProgramsTemplate({ programs, apiConnected }: AdminProgramsT
           program={selectedProgram}
           schedules={apiConnected ? schedules : null}
           loading={schedulesLoading}
+          failed={apiConnected && schedulesFailed}
         />
       </div>
     </div>

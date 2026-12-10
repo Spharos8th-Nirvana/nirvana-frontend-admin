@@ -10,7 +10,13 @@ import type {
   AdminNotificationFormValues,
   AdminNotificationTemplate,
 } from "../types/admin-notification";
-import { adminApiGet, adminApiPatch, adminApiPost, adminApiPut, type AdminApiResult } from "./admin-api";
+import {
+  adminApiGet,
+  adminApiPatch,
+  adminApiPost,
+  adminApiPut,
+  type AdminApiResult,
+} from "./admin-api";
 
 const LIST_QUERY = `pageQuery=${encodeURIComponent(JSON.stringify({ page: 0, size: 100 }))}`;
 
@@ -116,7 +122,9 @@ function toDelivery(item: unknown): AdminNotificationDelivery | null {
   };
 }
 
-function parseTemplateResult(result: AdminApiResult<unknown>): AdminApiResult<AdminNotificationTemplate> {
+function parseTemplateResult(
+  result: AdminApiResult<unknown>,
+): AdminApiResult<AdminNotificationTemplate> {
   if (result.kind !== "ok") return result;
   const template = toTemplate(result.data);
   if (!template) return { kind: "unavailable" };
@@ -146,41 +154,50 @@ async function getPagedList<T>(
   return { kind: "ok", data: rows as T[] };
 }
 
-export function getAdminNotificationTemplates(): Promise<AdminApiResult<AdminNotificationTemplate[]>> {
+export function getAdminNotificationTemplates(): Promise<
+  AdminApiResult<AdminNotificationTemplate[]>
+> {
   return getPagedList("/api/v1/admin/notification-templates", toTemplate);
 }
 
 export function getAdminNotificationTemplate(
   templateUuid: string,
 ): Promise<AdminApiResult<AdminNotificationTemplate>> {
-  return adminApiGet(`/api/v1/admin/notification-templates/${templateUuid}`).then(parseTemplateResult);
+  return adminApiGet(`/api/v1/admin/notification-templates/${templateUuid}`).then(
+    parseTemplateResult,
+  );
 }
 
 export function createAdminNotificationTemplate(
   values: AdminNotificationFormValues,
 ): Promise<AdminApiResult<AdminNotificationTemplate>> {
-  return adminApiPost("/api/v1/admin/notification-templates", templateBody(values)).then(parseTemplateResult);
+  return adminApiPost("/api/v1/admin/notification-templates", templateBody(values)).then(
+    parseTemplateResult,
+  );
 }
 
 export function updateAdminNotificationTemplate(
   templateUuid: string,
   values: AdminNotificationFormValues,
 ): Promise<AdminApiResult<AdminNotificationTemplate>> {
-  return adminApiPut(`/api/v1/admin/notification-templates/${templateUuid}`, templateBody(values)).then(
-    parseTemplateResult,
-  );
+  return adminApiPut(
+    `/api/v1/admin/notification-templates/${templateUuid}`,
+    templateBody(values),
+  ).then(parseTemplateResult);
 }
 
 export function patchAdminNotificationTemplateActive(
   templateUuid: string,
   active: boolean,
 ): Promise<AdminApiResult<AdminNotificationTemplate>> {
-  return adminApiPatch(`/api/v1/admin/notification-templates/${templateUuid}/active`, { active }).then(
-    parseTemplateResult,
-  );
+  return adminApiPatch(`/api/v1/admin/notification-templates/${templateUuid}/active`, {
+    active,
+  }).then(parseTemplateResult);
 }
 
-export function getAdminNotificationDeliveries(): Promise<AdminApiResult<AdminNotificationDelivery[]>> {
+export function getAdminNotificationDeliveries(): Promise<
+  AdminApiResult<AdminNotificationDelivery[]>
+> {
   return getPagedList("/api/v1/admin/notification-deliveries", toDelivery);
 }
 
@@ -195,6 +212,8 @@ export function getAdminNotificationDelivery(
   });
 }
 
-export function resendAdminNotificationDelivery(deliveryUuid: string): Promise<AdminApiResult<unknown>> {
+export function resendAdminNotificationDelivery(
+  deliveryUuid: string,
+): Promise<AdminApiResult<unknown>> {
   return adminApiPost(`/api/v1/admin/notification-deliveries/${deliveryUuid}/resend`);
 }

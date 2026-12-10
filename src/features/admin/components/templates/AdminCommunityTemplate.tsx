@@ -125,9 +125,19 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
   // ④ 표 위 안내 글 / 추가 칸 안내 글
   const [listMessage, setListMessage] = useState<CategoryMessage | null>(null);
   const [createMessage, setCreateMessage] = useState<CategoryMessage | null>(null);
+
+  // ★ 변경 (2026-12-10 — PR #77 검사): 서버 목록(categories)이 바뀌면 목록 · 저장한 순서만 새로 받음.
+  //   예전에는 page.tsx 의 key 로 부품을 통째로 새로 만들어 안내 글(④)까지 지워졌음.
+  //   React 문서 "props 가 바뀔 때 state 맞추기" 방식 — 렌더 중에 이전 값과 비교해 한 번만 맞춤
+  const [lastServerCategories, setLastServerCategories] = useState(categories);
+  if (categories !== lastServerCategories) {
+    setLastServerCategories(categories);
+    setCategoryList(categories);
+    setSavedOrder(activeInOrder(categories).map((item) => item.id));
+    setEditingId(null);
+  }
   // ⑤ 추가에 성공할 때마다 1씩 올려 추가 칸을 비움
   const [formKey, setFormKey] = useState(0);
-
 
   // 지금 운영 중 목록(순서대로)과 보관 목록
   const activeCategories = activeInOrder(categoryList);
@@ -157,6 +167,8 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
 
   // [순서 저장]: 지금 순서를 저장한 순서로 기억 (서버로는 안 보냄)
   function handleSaveOrder() {
+    // ★ 변경 (2026-12-10 — PR #77 검사): 새 작업을 시작하면 다른 칸의 지난 안내를 지움 (두 안내가 겹쳐 보이지 않게)
+    setCreateMessage(null);
     if (!apiConnected) {
       setSavedOrder(activeCategories.map((item) => item.id));
       setListMessage({
@@ -172,7 +184,13 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
     startTransition(async () => {
       const result = await saveCommunityCategoryOrderAction(updates);
       if (!result.ok) {
-        setListMessage({ kind: "error", text: result.message });
+        // ★ 변경 (2026-12-10 — PR #77 검사): 순서는 카테고리마다 하나씩 저장하므로 중간까지만 저장됐을 수 있음
+        //   → 서버 목록을 다시 불러와 화면을 실제 상태로 맞추고, 그 사실을 안내
+        setListMessage({
+          kind: "error",
+          text: `${result.message} 일부만 저장됐을 수 있어 서버 목록을 다시 불러왔습니다.`,
+        });
+        router.refresh();
         return;
       }
       setSavedOrder(activeCategories.map((item) => item.id));
@@ -189,6 +207,8 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
 
   // 입력칸 [저장]: 검사 후 이름 바꿈
   function handleRename(id: string, rawName: string) {
+    // ★ 변경 (2026-12-10 — PR #77 검사): 새 작업을 시작하면 다른 칸의 지난 안내를 지움 (두 안내가 겹쳐 보이지 않게)
+    setCreateMessage(null);
     // trim(): 앞뒤 빈칸을 뺀 글자
     const name = rawName.trim();
     const problem = validateName(name, categoryList, id);
@@ -226,6 +246,11 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
 
   // [보관]: 운영 중 → 보관 (DDL active = FALSE). 저장한 순서에서도 뺌 (보관은 순서 변경이 아니라서)
   function handleArchive(id: string) {
+    // ★ 변경 (2026-12-10 — PR #77 검사): 새 작업을 시작하면 다른 칸의 지난 안내를 지움 (두 안내가 겹쳐 보이지 않게)
+    setCreateMessage(null);
+    // ★ 변경 (2026-12-10 — PR #77 검사): 서버 저장이 실패하면 되돌릴 수 있게 바꾸기 전 상태를 기억
+    const previousList = categoryList;
+    const previousOrder = savedOrder;
     setCategoryList((list) =>
       renumber(list.map((item) => (item.id === id ? { ...item, active: false } : item))),
     );
@@ -242,6 +267,9 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
     startTransition(async () => {
       const result = await archiveCommunityCategoryAction(id);
       if (!result.ok) {
+        // ★ 변경 (2026-12-10 — PR #77 검사): 실패하면 보관 전으로 되돌림 (예전에는 보관된 것처럼 남았음)
+        setCategoryList(previousList);
+        setSavedOrder(previousOrder);
         setListMessage({ kind: "error", text: result.message });
         return;
       }
@@ -252,6 +280,11 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
 
   // [복원]: 보관 → 운영 중 맨 아래 (Figma 안내). 저장한 순서 맨 뒤에도 붙임
   function handleRestore(id: string) {
+    // ★ 변경 (2026-12-10 — PR #77 검사): 새 작업을 시작하면 다른 칸의 지난 안내를 지움 (두 안내가 겹쳐 보이지 않게)
+    setCreateMessage(null);
+    // ★ 변경 (2026-12-10 — PR #77 검사): 서버 저장이 실패하면 되돌릴 수 있게 바꾸기 전 상태를 기억
+    const previousList = categoryList;
+    const previousOrder = savedOrder;
     // 운영 중 맨 아래 = 지금 운영 중 개수 + 1
     const bottom = activeCategories.length + 1;
     setCategoryList((list) =>
@@ -270,6 +303,9 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
     startTransition(async () => {
       const result = await restoreCommunityCategoryAction(id);
       if (!result.ok) {
+        // ★ 변경 (2026-12-10 — PR #77 검사): 실패하면 복원 전으로 되돌림
+        setCategoryList(previousList);
+        setSavedOrder(previousOrder);
         setListMessage({ kind: "error", text: result.message });
         return;
       }
@@ -280,6 +316,8 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
 
   // [추가]: 검사 후 운영 중 맨 아래에 한 줄
   function handleCreate(rawName: string) {
+    // ★ 변경 (2026-12-10 — PR #77 검사): 새 작업을 시작하면 다른 칸의 지난 안내를 지움 (두 안내가 겹쳐 보이지 않게)
+    setListMessage(null);
     const name = rawName.trim();
     const problem = validateName(name, categoryList, null);
     if (problem !== null) {
@@ -294,6 +332,9 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
       sortOrder: activeCategories.length + 1,
       postCount: 0,
     };
+    // ★ 변경 (2026-12-10 — PR #77 검사): 서버 저장이 실패하면 되돌릴 수 있게 바꾸기 전 상태를 기억
+    const previousList = categoryList;
+    const previousOrder = savedOrder;
     setCategoryList((list) => renumber([...list, next]));
     setSavedOrder((order) => [...order, next.id]);
     // 추가 칸 비우기
@@ -308,10 +349,12 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
     startTransition(async () => {
       const result = await createCommunityCategoryAction(name, activeCategories.length + 1);
       if (!result.ok) {
+        // ★ 변경 (2026-12-10 — PR #77 검사): 실패하면 화면용 임시 줄을 빼고 되돌림 (예전에는 목록에 남았음)
+        setCategoryList(previousList);
+        setSavedOrder(previousOrder);
         setCreateMessage({ kind: "error", text: result.message });
         return;
       }
-      setFormKey((key) => key + 1);
       setCreateMessage({ kind: "info", text: `"${name}"을(를) 추가했습니다.` });
       router.refresh();
     });
