@@ -130,10 +130,10 @@ function ActionDetail({ program, onCancel }: ActionDetailProps) {
       </div>
 
       {/* ── 버튼 ── */}
-      {/* ★ 변경 (새 Admin #34): 저장할 수 없는 이유를 주요 버튼에 연결합니다. */}
-      <span id="admin-program-action-unavailable" className="sr-only">
+      {/* ★ 변경 (2026-12-10 — PR #68 리뷰): 저장 제한 이유를 화면에 보이게 (키보드·터치 사용자도 확인) */}
+      <p id="admin-program-action-unavailable" className="text-label-12 text-muted" role="status">
         {actionUnavailable}
-      </span>
+      </p>
       <div className="flex justify-end gap-2">
         {/* [취소]: 고른 프로그램을 내려놓음 (화면 안 동작) — 테두리 버튼 */}
         <button

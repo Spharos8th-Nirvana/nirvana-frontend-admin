@@ -112,26 +112,33 @@ export function AdminCategoryActiveTable({
           {/* 안내 한 줄 (Figma 글자를 버튼 방식에 맞게) */}
           <p className="text-label-12 text-muted">
             {/* ★ 변경 (2026-12-07 — 화면 메모 정리): "지금은 이 화면 안에서만 바뀌고, 서버 저장은 로그인 뒤" 는 개발 상태라 뺌 */}
-            [↑][↓]로 줄을 옮긴 뒤 [순서 저장]을 누르세요.
+            [↑][↓]로 줄을 옮긴 뒤 [순서 저장]을 누르세요. 맨 위 줄은 [↑], 맨 아래 줄은 [↓]를 쓸 수
+            없어요.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {/* 순서가 저장된 것과 다를 때만 "변경 사항 있음" 알약 (Figma) */}
           {hasOrderChanges && (
             <span className="rounded-full bg-primary px-2.5 py-0.5 text-label-12 whitespace-nowrap text-white">
               변경 사항 있음
             </span>
           )}
+          {/* ★ 변경 (2026-12-10 — PR #68 리뷰): 꺼진 [순서 저장] 이유를 마우스가 아닌 눈·키보드로도 볼 수 있게 */}
+          {!hasOrderChanges && <p className="text-label-12 text-muted">{orderSaveUnavailable}</p>}
           {/* [순서 저장]: 바뀐 것이 없으면 흐리게(disabled) */}
           <button
             type="button"
             onClick={onSaveOrder}
             disabled={!hasOrderChanges}
             title={!hasOrderChanges ? orderSaveUnavailable : undefined}
+            aria-describedby={!hasOrderChanges ? "admin-category-order-save-note" : undefined}
             className="rounded-md bg-primary px-4 py-2 text-label-13 font-bold whitespace-nowrap text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
             순서 저장
           </button>
+          <span id="admin-category-order-save-note" className="sr-only">
+            {orderSaveUnavailable}
+          </span>
         </div>
       </div>
 
