@@ -16,7 +16,13 @@ import type {
   AdminProgramCategory,
   AdminProgramStatus,
 } from "../types/admin-program";
-import type { AdminTemple, AdminTempleRegion, AdminTempleStatus } from "../types/admin-temple";
+// ★ 변경 (2026-12-10 — PR #75 리뷰): 지역 이름 목록(adminTempleRegions)을 값으로도 가져옴 → 이름이 오면 이 목록으로 확인
+import {
+  adminTempleRegions,
+  type AdminTemple,
+  type AdminTempleRegion,
+  type AdminTempleStatus,
+} from "../types/admin-temple";
 import { adminApiGet, type AdminApiResult } from "./admin-api";
 
 const LIST_QUERY = "page=0&size=100";
@@ -102,29 +108,39 @@ function isTempleStatus(value: unknown): value is AdminTempleStatus {
   return value === "PREPARING" || value === "ACTIVE" || value === "INACTIVE" || value === "CLOSED";
 }
 
-function isTempleRegion(value: unknown): value is AdminTempleRegion {
-  return (
-    typeof value === "string" &&
-    [
-      "서울",
-      "부산",
-      "대구",
-      "인천",
-      "광주",
-      "대전",
-      "울산",
-      "세종",
-      "경기",
-      "강원",
-      "충북",
-      "충남",
-      "전북",
-      "전남",
-      "경북",
-      "경남",
-      "제주",
-    ].includes(value)
-  );
+// ★ 변경 (2026-12-10 — PR #75 리뷰): 서버는 지역을 시·도 코드("11", "41" …)로 보냄
+//   (program-temple 의 Temple.region = regions.code, 실서버 GET /api/v1/regions 와 같은 17개)
+//   예전에는 "서울" 같은 이름만 받아서, 실제 서버 응답이면 사찰 목록 전체가 실패로 보였음
+//   → 코드를 화면용 이름으로 바꾸는 표. 화면 · 검색 · 타입은 지금처럼 이름을 씀
+const TEMPLE_REGION_BY_CODE: Readonly<Record<string, AdminTempleRegion>> = {
+  "11": "서울",
+  "26": "부산",
+  "27": "대구",
+  "28": "인천",
+  "29": "광주",
+  "30": "대전",
+  "31": "울산",
+  "36": "세종",
+  "41": "경기",
+  "43": "충북",
+  "44": "충남",
+  "46": "전남",
+  "47": "경북",
+  "48": "경남",
+  "50": "제주",
+  "51": "강원",
+  "52": "전북",
+};
+
+// ★ 변경 (2026-12-10 — PR #75 리뷰): 예전 isTempleRegion(이름만 통과) → 코드 · 이름 둘 다 받아 이름으로 돌려줌
+//   - 코드("41")  → 표에서 찾은 이름("경기")
+//   - 이름("경기") → 그대로 (검사용 가짜 서버 4010 이 이름으로 보냄)
+//   - 그 밖의 값  → null (지금처럼 목록을 실패로 처리. 그 줄만 건너뛰는 것은 따로 진행)
+function toTempleRegion(value: unknown): AdminTempleRegion | null {
+  if (typeof value !== "string") return null;
+  const byCode = TEMPLE_REGION_BY_CODE[value];
+  if (byCode) return byCode;
+  return adminTempleRegions.find((name) => name === value) ?? null;
 }
 
 function toTemple(item: unknown): AdminTemple | null {
@@ -132,13 +148,14 @@ function toTemple(item: unknown): AdminTemple | null {
   const row = item as Record<string, unknown>;
   const id = row.templeUuid;
   const name = row.name;
-  const region = row.region;
+  // ★ 변경 (2026-12-10 — PR #75 리뷰): 서버 값(코드 또는 이름)을 화면용 이름으로 바꿔서 씀
+  const region = toTempleRegion(row.region);
   const status = row.status;
   if (
     typeof id !== "string" ||
     !id ||
     typeof name !== "string" ||
-    !isTempleRegion(region) ||
+    !region ||
     !isTempleStatus(status)
   ) {
     return null;
