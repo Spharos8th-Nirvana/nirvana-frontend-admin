@@ -7,8 +7,15 @@
  */
 import "server-only";
 
-import type { AdminApiFailureType, AdminOperatorApplication } from "../types/admin-operator-application";
-import type { AdminProgram, AdminProgramCategory, AdminProgramStatus } from "../types/admin-program";
+import type {
+  AdminApiFailureType,
+  AdminOperatorApplication,
+} from "../types/admin-operator-application";
+import type {
+  AdminProgram,
+  AdminProgramCategory,
+  AdminProgramStatus,
+} from "../types/admin-program";
 import type { AdminTemple, AdminTempleRegion, AdminTempleStatus } from "../types/admin-temple";
 import { adminApiGet, type AdminApiResult } from "./admin-api";
 
@@ -198,7 +205,9 @@ async function getPagedList<T>(
   return { kind: "ok", data: rows as T[] };
 }
 
-export function getAdminTempleApprovalRequests(): Promise<AdminApiResult<AdminOperatorApplication[]>> {
+export function getAdminTempleApprovalRequests(): Promise<
+  AdminApiResult<AdminOperatorApplication[]>
+> {
   return getPagedList("/api/v1/admin/temples/approval-requests", toApprovalApplication);
 }
 
