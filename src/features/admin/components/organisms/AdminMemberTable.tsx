@@ -68,7 +68,7 @@ type AdminMemberTableProps = Readonly<{
 // 표 맨 위 칸 이름들 (순서 = 화면에 보이는 순서, Figma 와 같음)
 // 마지막 빈 글자 "" 는 버튼 칸이라 제목이 없습니다.
 // ★ 변경 (2026-12-01): 칸 안 여백을 12px(px-3) → 10px(px-2.5)로 줄임 — 1440px 에서 표 안이 756/734 로 22px 넘쳐 가로 스크롤바가 보였기 때문 (칸 7개 × 양쪽 2px = 28px 줄어듦)
-const columnTitles = ["이메일", "이름", "회원 유형", "가입 방식", "가입일", "계정 상태", ""];
+const columnTitles = ["이메일", "이름", "회원 유형", "가입 방식", "가입일", "계정 상태", "관리"];
 
 // 동그란 이름표(배지)의 공통 모양: 둥글게(rounded-full), 좌우 여백, 작은 글자, 줄바꿈 안 함
 const badgeBaseClassName =
@@ -87,6 +87,12 @@ const smallButtonClassName =
 //   (예약 · 등록 사찰 표 [상세] 와 같은 방식 — 원본 #76, 새 Admin #42)
 // ★ 변경 (2026-12-08 — 화면 메모 정리 #60 과 맞춤): 원래 "회원 상세 화면은 아직 없어요 (팀 확인 필요)"
 const DETAIL_NOT_READY = "회원 상세 화면은 준비 중이에요.";
+
+// 표가 넓어져도 오른쪽 관리 칸이 카드 안에 남도록 붙임 (#20 운영자 신청 표와 같음)
+const actionHeaderClassName =
+  "sticky right-0 z-20 bg-subtle px-2.5 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+const actionCellClassName =
+  "sticky right-0 z-10 px-2.5 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
 
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminMemberTable } 로 가져다 씁니다.
 // ★ 변경: members 와 함께 selectedMemberId, onSelectMember 도 받습니다.
@@ -113,6 +119,10 @@ export function AdminMemberTable({
         {DETAIL_NOT_READY}
       </span>
 
+      <p className="mb-2 text-label-12 text-muted md:hidden">
+        오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
+      </p>
+
       {/* ── 표 ── */}
       {/* overflow-x-auto: 화면이 좁아 표가 넘치면 표만 옆으로 스크롤 */}
       <div className="overflow-x-auto">
@@ -124,11 +134,15 @@ export function AdminMemberTable({
               {/* columnTitles 를 하나씩 꺼내 칸 이름(th)으로 만듦 */}
               {/* scope="col": "이 칸은 세로줄의 제목"이라는 표시 (화면 읽기 프로그램용) */}
               {/* key: 버튼 칸 제목이 빈 글자라 겹치지 않도록 순서 번호(index)를 함께 씀 */}
-              {columnTitles.map((title, index) => (
+              {columnTitles.map((title) => (
                 <th
-                  key={`${title}-${index}`}
+                  key={title}
                   scope="col"
-                  className="px-2.5 py-3 text-label-13 font-bold whitespace-nowrap"
+                  className={
+                    title === "관리"
+                      ? actionHeaderClassName
+                      : "px-2.5 py-3 text-label-13 font-bold whitespace-nowrap"
+                  }
                 >
                   {title}
                 </th>
@@ -199,9 +213,11 @@ export function AdminMemberTable({
                       {adminMemberStatusLabels[member.status]}
                     </span>
                   </td>
-                  <td className="px-2.5 py-3">
+                  <td
+                    className={`${actionCellClassName} ${isSelected ? "bg-subtle" : "bg-surface"}`}
+                  >
                     {/* 버튼 두 개를 가로로, 사이 간격 8px */}
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       {/* [상세]: 상세 화면은 이후 Issue */}
                       {/* ★ 변경 (2026-12-07 — 동작 없는 [상세] 끄기): disabled + title(마우스를 올리면 이유) + aria-describedby(표 위 숨은 글자) + aria-label(누구의 상세인지) */}
                       <button

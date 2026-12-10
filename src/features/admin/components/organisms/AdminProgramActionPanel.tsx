@@ -7,7 +7,7 @@
  * [이 파일은 무엇인가]
  * - 표에서 [운영 중지]/[운영 재개]로 고른 프로그램에 대해, 관리자가 조치 사유를 적고 중지·재개하는 칸입니다.
  * - 이 칸은 "보여 주기만" 합니다. 어떤 프로그램을 보여 줄지는 묶음 부품(AdminProgramsTemplate)이 알려 줍니다.
- * - [운영 중지]/[운영 재개]는 "모양만"입니다. 눌러도 저장되지 않습니다. (API 확정 후 별도 Issue)
+ * - ★ 변경 (새 Admin #34): [운영 중지]/[운영 재개]는 저장 API 연결 전까지 비활성화하고 이유를 안내합니다.
  * - [취소]를 누르면 고른 프로그램을 내려놓습니다(오른쪽 칸이 처음 안내 글로 돌아감). 화면 안 동작만입니다.
  *
  * [왜 organisms 인가]
@@ -49,7 +49,11 @@ type AdminProgramActionPanelProps = Readonly<{
 }>;
 
 // 큰 버튼 공통 모양 ([취소] [운영 중지]) — 다른 관리자 칸의 버튼과 같은 크기
-const buttonBaseClassName = "rounded-md px-4 py-2.5 text-label-14 font-bold whitespace-nowrap";
+const buttonBaseClassName =
+  "rounded-md px-4 py-2.5 text-label-14 font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40";
+
+// ★ 변경 (새 Admin #34): 마우스 안내와 보조 기술에서 쓸 저장 제한 이유입니다.
+const actionUnavailable = "운영 중지·재개 저장은 준비 중이에요.";
 
 // 이름 붙여 내보내기
 export function AdminProgramActionPanel({ program, onCancel }: AdminProgramActionPanelProps) {
@@ -125,7 +129,11 @@ function ActionDetail({ program, onCancel }: ActionDetailProps) {
         />
       </div>
 
-      {/* ── 버튼 ── 오른쪽 끝에, 사이 8px */}
+      {/* ── 버튼 ── */}
+      {/* ★ 변경 (2026-12-10 — PR #68 리뷰): 저장 제한 이유를 화면에 보이게 (키보드·터치 사용자도 확인) */}
+      <p id="admin-program-action-unavailable" className="text-label-12 text-muted" role="status">
+        {actionUnavailable}
+      </p>
       <div className="flex justify-end gap-2">
         {/* [취소]: 고른 프로그램을 내려놓음 (화면 안 동작) — 테두리 버튼 */}
         <button
@@ -135,10 +143,13 @@ function ActionDetail({ program, onCancel }: ActionDetailProps) {
         >
           취소
         </button>
-        {/* [운영 중지] 또는 [운영 재개]: 모양만 (저장 없음) — 딥그린 주요 버튼 (Figma 의 검은 버튼 자리) */}
+        {/* [운영 중지] 또는 [운영 재개]: 저장 API 연결 전까지 비활성 — 딥그린 주요 버튼 */}
         <button
           type="button"
-          className={`${buttonBaseClassName} bg-primary text-white hover:bg-primary-hover`}
+          disabled
+          title={actionUnavailable}
+          aria-describedby="admin-program-action-unavailable"
+          className={`${buttonBaseClassName} bg-primary text-white`}
         >
           {isSuspended ? "운영 재개" : "운영 중지"}
         </button>

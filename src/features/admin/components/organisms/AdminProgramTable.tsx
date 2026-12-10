@@ -81,6 +81,11 @@ const smallButtonClassName =
 // ★ 변경 (2026-12-08 — 화면 메모 정리 #60 과 맞춤): 원래 "프로그램 상세 화면은 아직 없어요 (팀 확인 필요)"
 const DETAIL_NOT_READY = "프로그램 상세 화면은 준비 중이에요.";
 
+const actionHeaderClassName =
+  "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+const actionCellClassName =
+  "sticky right-0 z-10 px-3 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminProgramTable } 로 씁니다.
 export function AdminProgramTable({
   programs,
@@ -102,18 +107,14 @@ export function AdminProgramTable({
       <span id="admin-program-detail-note" className="sr-only">
         {DETAIL_NOT_READY}
       </span>
+      <p className="mb-2 text-label-12 text-muted md:hidden">
+        오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
+      </p>
 
       {/* ★ 변경 (2026-11-30): 표는 카드 너비에 맞춘다. 이름은 칸 안에서 줄바꿈하고, 배지·버튼도 칸 안에서 다음 줄로 넘어가 가로 스크롤이 없게 함 */}
       <div className="overflow-x-auto">
-        <table className="w-full table-fixed text-left text-label-14 text-ink">
+        <table className="w-full text-left text-label-14 text-ink">
           {/* ★ 변경 (2026-11-30): table-fixed + 칸 비율(28·22·14·18·18%) — 1440px 에서 표 안이 698/679 로 넘치던 것을 679/679 로 */}
-          <colgroup>
-            <col className="w-[28%]" />
-            <col className="w-[22%]" />
-            <col className="w-[14%]" />
-            <col className="w-[18%]" />
-            <col className="w-[18%]" />
-          </colgroup>
           {/* 머리줄: 연한 배경 */}
           <thead className="bg-subtle">
             <tr>
@@ -122,7 +123,11 @@ export function AdminProgramTable({
                 <th
                   key={title}
                   scope="col"
-                  className="px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  className={
+                    title === "관리"
+                      ? actionHeaderClassName
+                      : "px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  }
                 >
                   {title}
                 </th>
@@ -185,7 +190,9 @@ export function AdminProgramTable({
                       )}
                     </div>
                   </td>
-                  <td className="px-3 py-3">
+                  <td
+                    className={`${actionCellClassName} ${isSelected ? "bg-subtle" : "bg-surface"}`}
+                  >
                     {/* 버튼 두 개를 가로로, 사이 8px */}
                     {/* ★ 변경 (2026-11-30): flex-wrap — 버튼 두 개가 칸보다 넓으면 다음 줄로 */}
                     <div className="flex flex-wrap gap-2">

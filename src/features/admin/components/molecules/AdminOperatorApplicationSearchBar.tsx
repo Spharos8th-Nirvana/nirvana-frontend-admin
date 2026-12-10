@@ -126,11 +126,11 @@ export function AdminOperatorApplicationSearchBar({
       action="/operators"
       role="search"
       aria-label="운영자 신청 검색"
-      className="flex flex-wrap items-end gap-4 rounded-xl border border-border bg-surface p-5"
+      className="flex min-w-0 max-w-full flex-col gap-4 rounded-xl border border-border bg-surface p-5 sm:flex-row sm:flex-wrap sm:items-end"
     >
       {/* ── 검색어 칸 ── */}
       {/* flex-1: 남는 너비를 이 칸이 가장 많이 차지, min-w-60: 최소 240px */}
-      <div className="flex min-w-60 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 w-full basis-full flex-col gap-2 sm:min-w-60 sm:flex-1">
         {/* label: 칸 이름표 (Figma 글자 "검색"). htmlFor 와 아래 input 의 id 가 같아야 서로 연결됩니다 */}
         <label htmlFor="admin-operator-application-keyword" className="text-label-13 text-muted">
           검색
@@ -144,13 +144,13 @@ export function AdminOperatorApplicationSearchBar({
           defaultValue={values.keyword}
           type="search"
           placeholder="신청인 ID / 등록번호 / 사업자명"
-          className="h-12 rounded-md border border-border bg-white px-3 text-sm text-ink outline-none focus:border-primary"
+          className="h-12 min-w-0 flex-1 basis-[7.5rem] rounded-md border border-border bg-white px-2 text-sm text-ink outline-none focus:border-primary"
         />
       </div>
 
       {/* ── API 확인 결과 선택칸 ── */}
       {/* w-40: 너비 160px */}
-      <div className="flex w-40 flex-col gap-2">
+      <div className="flex w-full min-w-0 basis-[calc(50%-0.5rem)] flex-col gap-2 sm:w-40 sm:basis-auto">
         {/* 칸 이름표 (Figma 글자 "API 확인 결과") */}
         <label htmlFor="admin-operator-application-api-result" className="text-label-13 text-muted">
           API 확인 결과
@@ -172,7 +172,7 @@ export function AdminOperatorApplicationSearchBar({
       </div>
 
       {/* ── 승인 상태 선택칸 ── */}
-      <div className="flex w-40 flex-col gap-2">
+      <div className="flex w-full min-w-0 basis-[calc(50%-0.5rem)] flex-col gap-2 sm:w-40 sm:basis-auto">
         {/* 칸 이름표 (Figma 글자 "승인 상태") */}
         <label htmlFor="admin-operator-application-status" className="text-label-13 text-muted">
           승인 상태
@@ -195,10 +195,10 @@ export function AdminOperatorApplicationSearchBar({
       {/* ── 신청 기간 (시작일 ~ 종료일) ── */}
       {/* fieldset: 서로 관련된 입력칸 여러 개를 하나로 묶는 태그 (날짜 칸 2개를 "신청 기간" 하나로 묶음) */}
       {/* legend: fieldset 의 이름표. 화면 읽기 프로그램이 "신청 기간" 묶음이라고 읽어 줌 */}
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex min-w-0 w-full basis-full flex-col gap-2">
         <legend className="mb-2 text-label-13 text-muted">신청 기간</legend>
         {/* 날짜 칸 2개와 "~" 를 가로로 나란히 (items-center: 세로 가운데 맞춤, gap-2: 사이 8px) */}
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           {/* input type="date": 달력에서 날짜를 고르는 칸 (브라우저 기본 달력 사용, 새 패키지 설치 없음) */}
           {/* aria-label: 칸마다 보이는 이름표가 없어서, 화면 읽기 프로그램용 이름을 따로 붙임 */}
           <input
@@ -206,7 +206,7 @@ export function AdminOperatorApplicationSearchBar({
             name="from"
             defaultValue={values.from}
             aria-label="신청 기간 시작일"
-            className="h-12 rounded-md border border-border bg-white px-3 text-sm text-ink outline-none focus:border-primary"
+            className="h-12 min-w-0 flex-1 basis-[7.5rem] rounded-md border border-border bg-white px-2 text-sm text-ink outline-none focus:border-primary"
           />
           {/* 두 날짜 사이의 "~" (부터 ~ 까지). aria-hidden: 화면 읽기 프로그램은 읽지 않게 함 (꾸밈 글자) */}
           <span aria-hidden="true" className="text-muted">
@@ -218,7 +218,7 @@ export function AdminOperatorApplicationSearchBar({
             name="to"
             defaultValue={values.to}
             aria-label="신청 기간 종료일"
-            className="h-12 rounded-md border border-border bg-white px-3 text-sm text-ink outline-none focus:border-primary"
+            className="h-12 min-w-0 flex-1 basis-[7.5rem] rounded-md border border-border bg-white px-2 text-sm text-ink outline-none focus:border-primary"
           />
         </div>
       </fieldset>
