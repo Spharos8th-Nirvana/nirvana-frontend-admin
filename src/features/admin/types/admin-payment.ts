@@ -166,6 +166,26 @@ export const adminPaymentStatusLabels: Record<AdminPaymentStatus, string> = {
 /** ★ 변경 (④-1): 눈여겨볼 거래 상태 (표에서 진한 배지 · 요약 카드 "실패 · 확인 필요") */
 export const adminPaymentAlertStatuses: readonly AdminPaymentStatus[] = ["FAILED", "UNKNOWN"];
 
+/**
+ * ★ 변경 (2026-12-10 — 4-2, #86): 확인이 필요한 환불 한 건 (결제·환불 화면 아래 "확인이 필요한 환불" 표의 한 줄)
+ * 서버 GET /api/v1/admin/payment-refunds 의 SummaryResponse — 상태를 안 보내면 FAILED · UNKNOWN 환불만 옴
+ * (예약번호 · 주문 번호는 이 응답에 없어 UUID 앞 8자리로 보여 줌)
+ */
+export type AdminRefundIssue = {
+  /** 환불 번호 (refundUuid). 재확인 · 재시도 주소에 씀 */
+  id: string;
+  /** 원래 결제 번호 (paymentUuid) */
+  paymentUuid: string;
+  /** 예약 번호 (bookingUuid) */
+  bookingUuid: string;
+  /** 환불 금액(원) */
+  amount: number;
+  /** 거래 상태 (보통 FAILED · UNKNOWN, 재확인 뒤 다른 값이 될 수 있음) */
+  status: AdminPaymentStatus;
+  /** 실패 코드 (PG 오류 코드). 없으면 없음 */
+  failureCode?: string;
+};
+
 /** 환불 유형 → 화면 글자 (DDL 4가지. Figma 는 "취소 / 거절 / 중복" — 팀 확인 필요) */
 export const adminRefundTypeLabels: Record<AdminRefundType, string> = {
   // 사용자가 예약을 취소해서 환불

@@ -13,6 +13,10 @@
  *   - 요약 카드는 서버 목록이면 "불러온 목록(검색 조건 적용, 최대 100건)" 으로 세고, 그 기준을 카드 아래에 적습니다.
  *   - 실패하면(401 · 403 · 그 밖) 예전처럼 임시 거래 8건 + 공용 안내 문장(adminApiFallbackNotice — 다른 화면과 같은 문장).
  *   - 모양이 다른 줄은 api 파일에서 건너뛰고, 건너뛴 수를 안내합니다.
+ *
+ * ★ 변경 (2026-12-10 — 관리자 API 연결 4-2, Issue #86): 맨 아래 "확인이 필요한 환불" 표 (실패 · 확인 필요 환불의 재확인 · 재시도)
+ *   - 거래 목록과 환불 목록을 Promise.all 로 동시에 불러옴 (팀 규칙 06 6.8 — 따로 기다리지 않음)
+ *   - 환불 목록을 못 받으면 표 대신 공용 안내 문장 (임시 데이터는 없음 — 실제 돈과 관련된 목록이라 가짜를 보여 주지 않음)
  * ─────────────────────────────────────────────────────────────
  *
  * [이 파일은 무엇인가]
@@ -52,6 +56,9 @@ import { AdminPaymentsTemplate } from "@/features/admin/components/templates/Adm
 // ★ 변경 (④-1): 서버 거래 목록을 받는 서버 전용 함수 + 실패 때 공용 안내 문장
 import { getAdminPayments } from "@/features/admin/api/admin-payment-api";
 import { adminApiFallbackNotice } from "@/features/admin/api/admin-api-notice";
+// ★ 변경 (4-2): 확인이 필요한 환불 목록 (서버 전용) + 그 표 (재확인 · 재시도 — Client Component)
+import { getAdminRefundIssues } from "@/features/admin/api/admin-refund-api";
+import { AdminRefundRecoveryTable } from "@/features/admin/components/organisms/AdminRefundRecoveryTable";
 // 임시 거래 8건 (★ 변경 ④-1: 서버 목록을 못 받았을 때만 씀)
 import { adminPayments } from "@/features/admin/data/admin-payments";
 // ★ 변경: 주소의 검색 조건 정리 + 목록 거르기 도우미
@@ -73,7 +80,11 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps) {
   // ★ 변경: 주소의 검색 조건 → 정리된 조건 (모르는 값은 "전체")
   const search = parsePaymentSearch(await searchParams);
   // ★ 변경 (④-1): 서버 거래 목록을 먼저 받음 (검색 조건을 함께 넘김)
-  const result = await getAdminPayments(search);
+  // ★ 변경 (4-2): 거래 목록과 확인이 필요한 환불 목록을 동시에 (Promise.all)
+  const [result, refundResult] = await Promise.all([
+    getAdminPayments(search),
+    getAdminRefundIssues(),
+  ]);
   const serverPayments = result.kind === "ok" ? result.data.payments : null;
   // ★ 변경: 조건에 맞는 것만 (조건이 없으면 전체 그대로)
   // ★ 변경 (④-1): 서버 목록이면 그 목록에, 아니면 임시 8건에 같은 조건을 적용
@@ -122,6 +133,18 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps) {
       {/* 내역 표 + 거래 상세. 같은 목록을 넘겨 카드와 숫자가 맞음 */}
       {/* ★ 변경: 걸러진 목록(rows)만. key: 조건이 바뀌면 새로 그려 고른 줄을 비움 */}
       <AdminPaymentsTemplate key={JSON.stringify(search)} payments={rows} />
+
+      {/* ★ 변경 (4-2): 확인이 필요한 환불 — 받았으면 표, 못 받았으면 공용 안내 (가짜 목록 없음) */}
+      {refundResult.kind === "ok" ? (
+        <AdminRefundRecoveryTable refunds={refundResult.data.refunds} />
+      ) : (
+        <p role="status" className="text-label-13 text-muted">
+          {adminApiFallbackNotice(refundResult, "확인이 필요한 환불")?.replace(
+            " 아래는 임시 목록입니다.",
+            "",
+          )}
+        </p>
+      )}
     </main>
   );
 }
