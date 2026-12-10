@@ -12,6 +12,8 @@
  * [화면 배치 — Figma "7. 결제·환불"]
  * - 흰 카드 4장 가로. 위에 작은 이름, 가운데 큰 숫자(건수), 아래 "기간 합계 0" (금액 합계)
  * - Figma 는 "기간 합계"라고 쓰지만 기간을 고르는 칸이 없어, 지금은 **전체 합계**를 원 단위로 보여 줍니다. (판단, 팀 확인 필요)
+ * - ★ 변경 (2026-12-10 ④-1): 서버 목록이면 "지금 불러온 목록(최대 100건, 검색 조건 적용)" 으로 셉니다.
+ *   전체 기간 합계가 아니므로 페이지가 카드 아래에 기준을 한 줄 안내합니다 (payments/page.tsx).
  *
  * [묶는 기준] (거래 상태는 임시 값 — types/admin-payment.ts 참고)
  * - 결제 완료 = PAID / 환불 = REFUNDED / 입금 대기 = AWAITING_DEPOSIT / 실패·중복 = FAILED + DUPLICATE_REFUNDED
@@ -33,6 +35,8 @@
 
 // 거래 모양과 상태 종류
 import type { AdminPayment, AdminPaymentStatus } from "@/features/admin/types/admin-payment";
+// ★ 변경 (2026-12-10 ④-1): 눈여겨볼 상태 목록 (FAILED · UNKNOWN) — 표의 진한 배지와 같은 기준
+import { adminPaymentAlertStatuses } from "@/features/admin/types/admin-payment";
 
 // 이 부품이 받는 값: payments = 거래 목록
 type AdminPaymentSummaryCardsProps = Readonly<{
@@ -44,10 +48,18 @@ const formatNumber = (value: number) => value.toLocaleString("ko-KR");
 
 // 이름 붙여 내보내기
 export function AdminPaymentSummaryCards({ payments }: AdminPaymentSummaryCardsProps) {
-  // 상태 여러 개 중 하나에 해당하는 거래의 "건수"와 "금액 합계"를 함께 계산
-  const summarize = (...statuses: AdminPaymentStatus[]) => {
+  // 조건에 맞는 거래의 "건수"와 "금액 합계"를 함께 계산
+  // ★ 변경 (2026-12-10 ④-1, A안): 상태만이 아니라 거래 유형(결제 / 환불)도 함께 봄 — 서버 상태 SUCCEEDED 는 결제 · 환불 둘 다 씀
+  const summarize = (
+    statuses: readonly AdminPaymentStatus[],
+    transactionType?: AdminPayment["transactionType"],
+  ) => {
     // 조건에 맞는 거래만 골라내기
-    const matched = payments.filter((payment) => statuses.includes(payment.status));
+    const matched = payments.filter(
+      (payment) =>
+        statuses.includes(payment.status) &&
+        (transactionType === undefined || payment.transactionType === transactionType),
+    );
     // 건수 = 고른 개수, 합계 = 금액을 모두 더함 (reduce: 하나씩 더해 가기)
     return {
       count: matched.length,
@@ -56,11 +68,13 @@ export function AdminPaymentSummaryCards({ payments }: AdminPaymentSummaryCardsP
   };
 
   // 카드 4장의 내용 (이름은 Figma 글자)
+  // ★ 변경 (④-1): 결제 완료 = 결제 + SUCCEEDED / 환불 완료 = 환불 + SUCCEEDED / 입금 대기 = WAITING_DEPOSIT
+  //   / 실패·확인 필요 = FAILED · UNKNOWN (예전 "실패·중복" 의 "중복 환불" 은 상태가 아니라 환불 종류라 뺌)
   const cards = [
-    { label: "결제 완료", ...summarize("PAID") },
-    { label: "환불", ...summarize("REFUNDED") },
-    { label: "입금 대기", ...summarize("AWAITING_DEPOSIT") },
-    { label: "실패·중복", ...summarize("FAILED", "DUPLICATE_REFUNDED") },
+    { label: "결제 완료", ...summarize(["SUCCEEDED"], "PAYMENT") },
+    { label: "환불 완료", ...summarize(["SUCCEEDED"], "REFUND") },
+    { label: "입금 대기", ...summarize(["WAITING_DEPOSIT"]) },
+    { label: "실패·확인 필요", ...summarize(adminPaymentAlertStatuses) },
   ];
 
   return (
