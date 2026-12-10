@@ -50,9 +50,9 @@
 "use client";
 
 // 기억 상자
-import { useState } from "react";
-// ★ 변경 (2026-12-04): 주소를 바꾸는 길잡이 — Next.js 16 은 next/navigation 의 useRouter (router.push)
 import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { toggleNotificationTemplateActiveAction } from "@/features/admin/actions/admin-notification-actions";
 // 발송 내역 표, 템플릿 표 (organisms)
 import { AdminNotificationDeliveryTable } from "@/features/admin/components/organisms/AdminNotificationDeliveryTable";
 import { AdminNotificationTemplateTable } from "@/features/admin/components/organisms/AdminNotificationTemplateTable";
@@ -81,6 +81,7 @@ type AdminNotificationsTemplateProps = Readonly<{
   deliveries: AdminNotificationDelivery[];
   // ★ 변경 (2026-12-04): 주소에서 읽은 템플릿 검색 조건 (page.tsx 가 잘못된 값은 버리고 정리해서 줌)
   templateSearch: AdminNotificationTemplateSearch;
+  apiConnected: boolean;
 }>;
 
 // 탭 두 가지: 알림 템플릿 / 발송 내역
@@ -111,13 +112,19 @@ export function AdminNotificationsTemplate({
   templates,
   deliveries,
   templateSearch,
+  apiConnected,
 }: AdminNotificationsTemplateProps) {
   // ★ 변경 (2026-12-04): 주소를 바꾸는 길잡이 (템플릿 [검색] 에서 router.push 로 새 주소로 이동)
   const router = useRouter();
+  const [, startTransition] = useTransition();
   // ① 지금 탭 (처음 = 알림 템플릿)
   const [tab, setTab] = useState<Tab>("templates");
   // ② 템플릿 목록 (사용 여부를 바꾸면 새 목록으로)
   const [templateList, setTemplateList] = useState(templates);
+  // ★ 변경 (2026-12-10 — PR #77 검사): [사용 중지]/[사용] 서버 저장이 실패했을 때 보여 줄 안내 글.
+  //   예전에는 실패해도 아무 말 없이 끝나 왜 안 바뀌었는지 알 수 없었음
+  const [toggleError, setToggleError] = useState<string | null>(null);
+
   // ★ 변경 (2026-12-04): ③ 템플릿 검색칸에 적는 중인 값.
   //   [검색]으로 확정한 값(예전 templateQuery 기억 상자)은 지웠습니다 — 이제 확정한 값 = 주소의 조건(templateSearch)
   //   처음에는 주소의 조건을 그대로 검색칸에 채움 → 새로고침하거나 같은 주소를 다시 열어도 검색칸이 돌아옴
@@ -147,9 +154,26 @@ export function AdminNotificationsTemplate({
 
   // [사용 중지]/[사용]: 그 줄만 active 를 뒤집은 새 목록으로 (화면 안에서만)
   function handleToggleActive(target: AdminNotificationTemplate) {
-    setTemplateList((current) =>
-      current.map((item) => (item.id === target.id ? { ...item, active: !item.active } : item)),
-    );
+    const nextActive = !target.active;
+    if (!apiConnected) {
+      setTemplateList((current) =>
+        current.map((item) => (item.id === target.id ? { ...item, active: nextActive } : item)),
+      );
+      return;
+    }
+    setToggleError(null);
+    startTransition(async () => {
+      const result = await toggleNotificationTemplateActiveAction(target.id, nextActive);
+      if (!result.ok) {
+        // ★ 변경 (2026-12-10 — PR #77 검사): 실패 이유를 표 위에 보여 줌 (줄은 바꾸지 않음)
+        setToggleError(`"${target.title}" 의 사용 여부를 바꾸지 못했습니다. ${result.message}`);
+        return;
+      }
+      setTemplateList((current) =>
+        current.map((item) => (item.id === target.id ? { ...item, active: nextActive } : item)),
+      );
+      router.refresh();
+    });
   }
 
   // 표에 보일 템플릿: 확정한 검색 조건에 맞는 것만 (조건이 빈 값이면 그 조건은 건너뜀)
@@ -285,6 +309,12 @@ export function AdminNotificationsTemplate({
               검색
             </button>
           </form>
+          {/* ★ 변경 (2026-12-10 — PR #77 검사): [사용 중지]/[사용] 실패 안내. role="status" = 화면 읽기 프로그램도 읽어 줌 */}
+          {toggleError !== null ? (
+            <p role="status" className="text-label-13 text-error">
+              {toggleError}
+            </p>
+          ) : null}
           {/* 걸러진 템플릿 표 */}
           {/* ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): searchSuffix — 링크에 붙일 검색 조건 */}
           <AdminNotificationTemplateTable

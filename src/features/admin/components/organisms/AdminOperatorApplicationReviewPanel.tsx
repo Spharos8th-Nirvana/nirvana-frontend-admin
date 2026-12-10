@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * ─────────────────────────────────────────────────────────────
  * 파일: src/features/admin/components/organisms/AdminOperatorApplicationReviewPanel.tsx
@@ -56,6 +58,12 @@
  */
 
 // 신청 한 건의 "모양(타입)" (모양만 쓰므로 import type)
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import {
+  approveOperatorApplicationAction,
+  rejectOperatorApplicationAction,
+} from "@/features/admin/actions/admin-operator-actions";
 import type { AdminOperatorApplication } from "@/features/admin/types/admin-operator-application";
 // 영어 코드 → 한글 글자 이름표 목록 3개
 import {
@@ -69,6 +77,7 @@ import {
 // AdminOperatorApplication | null → "AdminOperatorApplication 이거나, 또는 null(없음)" 이라는 뜻
 type AdminOperatorApplicationReviewPanelProps = Readonly<{
   application: AdminOperatorApplication | null;
+  apiConnected: boolean;
 }>;
 
 // 큰 버튼 공통 모양 ([반려] [승인]) — 회원 이용 제한 칸의 버튼과 같은 크기
@@ -89,6 +98,7 @@ const reviewUnavailable = "승인·반려 저장은 준비 중이에요.";
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminOperatorApplicationReviewPanel } 로 가져다 씁니다.
 export function AdminOperatorApplicationReviewPanel({
   application,
+  apiConnected,
 }: AdminOperatorApplicationReviewPanelProps) {
   return (
     // 흰 카드 상자 (검색줄·표와 같은 모양)
@@ -112,7 +122,7 @@ export function AdminOperatorApplicationReviewPanel({
       ) : (
         // key={application.id}: 다른 신청을 고르면 안의 입력칸(반려 사유)을 새로 만듦 (위 [작동 순서] 4번)
         // ReviewDetail: 신청 한 건의 내용을 그리는 이 파일 전용 조각 (아래에 있음)
-        <ReviewDetail key={application.id} application={application} />
+        <ReviewDetail key={application.id} application={application} apiConnected={apiConnected} />
       )}
     </section>
   );
@@ -123,11 +133,15 @@ export function AdminOperatorApplicationReviewPanel({
 // export 하지 않으므로 다른 파일에서는 쓸 수 없습니다. (이 파일 전용)
 type ReviewDetailProps = Readonly<{
   application: AdminOperatorApplication;
+  apiConnected: boolean;
 }>;
 
-function ReviewDetail({ application }: ReviewDetailProps) {
-  // 대기 신청에서만 반려 사유를 입력할 수 있습니다.
-  const isPending = application.status === "PENDING";
+function ReviewDetail({ application, apiConnected }: ReviewDetailProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [rejectReason, setRejectReason] = useState(application.rejectReason ?? "");
+  const [message, setMessage] = useState<string | null>(null);
+  const isPendingStatus = application.status === "PENDING";
 
   return (
     // 안의 내용을 위에서 아래로, 사이 간격 16px
@@ -216,7 +230,7 @@ function ReviewDetail({ application }: ReviewDetailProps) {
         </label>
         {/* textarea: 여러 줄 글자 입력칸. rows={4}: 처음 높이 4줄 */}
         {/* defaultValue: 반려된 신청이면 저장된 사유를 미리 보여 줌, 아니면 빈칸 (?? "" = 값이 없으면 빈 글자) */}
-        {/* readOnly={!isPending}: 처리된 신청은 읽기만 가능 (다시 쓰지 못하게) */}
+        {/* readOnly={!isPendingStatus}: 처리된 신청은 읽기만 가능 (다시 쓰지 못하게) */}
         {/* maxLength={500}: DDL rejectReason VARCHAR(500) 과 같은 글자 수 제한 */}
         {/* placeholder: 대기 신청일 때만 안내 글자 */}
         {/* resize-none: 칸 크기를 마우스로 늘리지 못하게 (모양 유지), read-only:bg-subtle: 읽기 전용이면 회색 배경 */}
@@ -224,9 +238,10 @@ function ReviewDetail({ application }: ReviewDetailProps) {
           id="admin-operator-application-reject-reason"
           rows={4}
           maxLength={500}
-          defaultValue={application.rejectReason ?? ""}
-          readOnly={!isPending}
-          placeholder={isPending ? "반려할 때 사유를 적어 주세요." : undefined}
+          value={rejectReason}
+          onChange={(event) => setRejectReason(event.target.value)}
+          readOnly={!isPendingStatus}
+          placeholder={isPendingStatus ? "반려할 때 사유를 적어 주세요." : undefined}
           className="resize-none rounded-md border border-border bg-white p-3 text-label-13 text-ink outline-none focus:border-primary read-only:bg-subtle"
         />
       </div>
@@ -237,24 +252,43 @@ function ReviewDetail({ application }: ReviewDetailProps) {
         {reviewUnavailable}
       </span>
       {/* justify-end: 오른쪽 끝으로 붙임, gap-2: 버튼 사이 8px */}
+      {message !== null ? (
+        <p role="status" className="text-label-13 text-muted">
+          {message}
+        </p>
+      ) : null}
       <div className="flex justify-end gap-2">
-        {/* 보조 버튼 [반려]: 테두리만 (Figma 의 흰 버튼 자리) */}
         <button
           type="button"
-          disabled
-          title={reviewUnavailable}
-          aria-describedby="admin-operator-review-unavailable"
+          disabled={!isPendingStatus || !apiConnected || isPending}
+          title={apiConnected ? undefined : reviewUnavailable}
+          aria-describedby={apiConnected ? undefined : "admin-operator-review-unavailable"}
           className={`${buttonBaseClassName} border border-border text-ink`}
+          onClick={() => {
+            if (!apiConnected || !isPendingStatus) return;
+            startTransition(async () => {
+              const result = await rejectOperatorApplicationAction(application.id, rejectReason);
+              setMessage(result.ok ? "반려했습니다." : result.message);
+              if (result.ok) router.refresh();
+            });
+          }}
         >
           반려
         </button>
-        {/* 주요 버튼 [승인]: 딥그린 배경 + 흰 글자 (Figma 의 검은 버튼 자리) */}
         <button
           type="button"
-          disabled
-          title={reviewUnavailable}
-          aria-describedby="admin-operator-review-unavailable"
+          disabled={!isPendingStatus || !apiConnected || isPending}
+          title={apiConnected ? undefined : reviewUnavailable}
+          aria-describedby={apiConnected ? undefined : "admin-operator-review-unavailable"}
           className={`${buttonBaseClassName} bg-primary text-white`}
+          onClick={() => {
+            if (!apiConnected || !isPendingStatus) return;
+            startTransition(async () => {
+              const result = await approveOperatorApplicationAction(application.id);
+              setMessage(result.ok ? "승인했습니다." : result.message);
+              if (result.ok) router.refresh();
+            });
+          }}
         >
           승인
         </button>

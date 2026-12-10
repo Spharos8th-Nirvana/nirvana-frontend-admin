@@ -111,7 +111,11 @@ export default async function AdminOperatorsPage({ searchParams }: PageProps) {
 
       {/* 신청 표 + 입점 신청 검토 칸 묶음. applications 라는 이름으로 임시 데이터 6건을 넘겨줌 */}
       {/* ★ 변경: 걸러진 목록(rows)만. key: 조건이 바뀌면 새로 그려 고른 줄을 비움 */}
-      <AdminOperatorsTemplate key={JSON.stringify(search)} applications={rows} />
+      <AdminOperatorsTemplate
+        key={JSON.stringify(search)}
+        applications={rows}
+        apiConnected={listResult.kind === "ok"}
+      />
     </main>
   );
 }

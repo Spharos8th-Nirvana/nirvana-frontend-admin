@@ -88,7 +88,11 @@ export default async function AdminProgramsPage({ searchParams }: PageProps) {
 
       {/* 목록·조치·회차 묶음. 임시 데이터 8개를 넘김 */}
       {/* ★ 변경: 걸러진 목록(rows)만. key: 조건이 바뀌면 새로 그려 고른 줄을 비움 */}
-      <AdminProgramsTemplate key={JSON.stringify(search)} programs={rows} />
+      <AdminProgramsTemplate
+        key={JSON.stringify(search)}
+        programs={rows}
+        apiConnected={listResult.kind === "ok"}
+      />
     </main>
   );
 }

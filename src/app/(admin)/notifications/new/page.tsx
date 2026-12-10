@@ -37,6 +37,7 @@ import { AdminBreadcrumb } from "@/features/admin/components/molecules/AdminBrea
 // 입력 묶음 (유일한 Client Component)
 import { AdminNotificationEditorTemplate } from "@/features/admin/components/templates/AdminNotificationEditorTemplate";
 // ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): 임시 템플릿 목록 — 주소의 유형 값이 실제로 있는지 검사하는 데 씀
+import { getAdminNotificationTemplates } from "@/features/admin/api/admin-notification-api";
 import { adminNotificationTemplates } from "@/features/admin/data/admin-notifications";
 // ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): 주소의 템플릿 검색 조건 정리 · 주소 뒤 글자 도우미 (목록 화면과 같은 규칙)
 import {
@@ -65,6 +66,8 @@ export default async function AdminNotificationNewPage({
   const listHref = `/notifications${notificationTemplateSearchSuffix(
     parseNotificationTemplateSearch(await searchParams, adminNotificationTemplates),
   )}`;
+  const templatesResult = await getAdminNotificationTemplates();
+  const apiConnected = templatesResult.kind === "ok";
   return (
     // 본문: 여백 32px, 위에서 아래로(사이 24px)
     <main className="flex flex-col gap-6 p-8">
@@ -81,7 +84,7 @@ export default async function AdminNotificationNewPage({
       <h1 className="text-display-30 font-bold text-ink">알림 템플릿 등록</h1>
       {/* 입력 묶음: template 을 안 넘김 = 빈 칸으로 시작 */}
       {/* ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): listHref — [취소]가 돌아갈 목록 주소 */}
-      <AdminNotificationEditorTemplate listHref={listHref} />
+      <AdminNotificationEditorTemplate listHref={listHref} apiConnected={apiConnected} />
     </main>
   );
 }

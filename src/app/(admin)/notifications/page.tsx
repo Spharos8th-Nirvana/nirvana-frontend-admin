@@ -37,6 +37,11 @@ import type { Metadata } from "next";
 // 탭·검색·표 묶음 (유일한 Client Component)
 import { AdminNotificationsTemplate } from "@/features/admin/components/templates/AdminNotificationsTemplate";
 // 임시 템플릿·발송 내역
+import { adminApiFallbackNotice } from "@/features/admin/api/admin-api-notice";
+import {
+  getAdminNotificationDeliveries,
+  getAdminNotificationTemplates,
+} from "@/features/admin/api/admin-notification-api";
 import {
   adminNotificationDeliveries,
   adminNotificationTemplates,
@@ -81,18 +86,39 @@ export default async function AdminNotificationsPage({ searchParams }: PageProps
     await searchParams,
     adminNotificationTemplates,
   );
+  const templatesResult = await getAdminNotificationTemplates();
+  const deliveriesResult = await getAdminNotificationDeliveries();
+  const templates =
+    templatesResult.kind === "ok" ? templatesResult.data : adminNotificationTemplates;
+  const deliveries =
+    deliveriesResult.kind === "ok" ? deliveriesResult.data : adminNotificationDeliveries;
+  const templateFallback = adminApiFallbackNotice(templatesResult, "알림 템플릿");
+  const deliveryFallback = adminApiFallbackNotice(deliveriesResult, "알림 발송 내역");
+  const apiConnected = templatesResult.kind === "ok" && deliveriesResult.kind === "ok";
 
   return (
     // 본문: 여백 32px, 위에서 아래로(사이 24px)
     <main className="flex flex-col gap-6 p-8">
       {/* 페이지 큰 제목 (Figma 글자 "알림 관리") */}
       <h1 className="text-display-30 font-bold text-ink">알림 관리</h1>
+      {templateFallback ? (
+        <p role="status" className="text-label-13 text-muted">
+          {templateFallback}
+        </p>
+      ) : null}
+      {deliveryFallback ? (
+        <p role="status" className="text-label-13 text-muted">
+          {deliveryFallback}
+        </p>
+      ) : null}
       {/* 탭(알림 템플릿·발송 내역) + 검색줄 + 표 */}
       {/* ★ 변경 (2026-12-04): templateSearch = 주소에서 읽은 템플릿 검색 조건 (검색칸에 다시 채우고 표를 거름) */}
       <AdminNotificationsTemplate
-        templates={adminNotificationTemplates}
-        deliveries={adminNotificationDeliveries}
+        key={templates.map((item) => `${item.id}:${item.active}`).join(",")}
+        templates={templates}
+        deliveries={deliveries}
         templateSearch={templateSearch}
+        apiConnected={apiConnected}
       />
       {/* 규칙 안내 */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">

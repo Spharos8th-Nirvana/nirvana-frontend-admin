@@ -41,7 +41,9 @@
 "use client";
 
 // useState: 값이 바뀌면 화면을 다시 그려 주는 "기억 상자"
-import { useState } from "react";
+import { useRef, useState, useTransition } from "react";
+import { loadProgramSchedulesAction } from "@/features/admin/actions/admin-program-actions";
+import type { AdminProgramSchedule } from "@/features/admin/types/admin-program";
 // 프로그램 한 개의 모양
 import type { AdminProgram } from "@/features/admin/types/admin-program";
 // 왼쪽 프로그램 목록 표
@@ -54,12 +56,20 @@ import { AdminProgramSchedulePanel } from "@/features/admin/components/organisms
 // 이 부품이 받는 값: programs = 프로그램 목록
 type AdminProgramsTemplateProps = Readonly<{
   programs: AdminProgram[];
+  apiConnected: boolean;
 }>;
 
 // 이름 붙여 내보내기: 페이지에서 import { AdminProgramsTemplate } 로 씁니다.
-export function AdminProgramsTemplate({ programs }: AdminProgramsTemplateProps) {
+export function AdminProgramsTemplate({ programs, apiConnected }: AdminProgramsTemplateProps) {
   // 기억 상자: 지금 고른 프로그램 번호 (처음은 null)
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
+  const [schedules, setSchedules] = useState<AdminProgramSchedule[] | null>(null);
+  const [schedulesLoading, setSchedulesLoading] = useState(false);
+  // ★ 변경 (2026-12-10 — PR #77 검사): 회차를 못 불러왔는지. 예전에는 실패해도 빈 목록이라 "등록된 회차가 없습니다" 로 잘못 보였음
+  const [schedulesFailed, setSchedulesFailed] = useState(false);
+  const [, startTransition] = useTransition();
+  // ★ 변경 (2026-12-10 — PR #77 리뷰): 빠르게 프로그램을 바꿔 고를 때 이전 요청 응답이 섞이지 않게 함
+  const scheduleRequestIdRef = useRef(0);
 
   // 기억한 번호로 목록에서 그 프로그램 찾기 (없으면 null)
   const selectedProgram = programs.find((program) => program.id === selectedProgramId) ?? null;
@@ -67,11 +77,34 @@ export function AdminProgramsTemplate({ programs }: AdminProgramsTemplateProps) 
   // 표에서 버튼이 눌리면: 그 프로그램 번호를 기억
   function handleSelectProgram(program: AdminProgram) {
     setSelectedProgramId(program.id);
+    if (!apiConnected) {
+      setSchedules(null);
+      return;
+    }
+    const requestId = ++scheduleRequestIdRef.current;
+    setSchedulesLoading(true);
+    setSchedulesFailed(false);
+    setSchedules(null);
+    startTransition(async () => {
+      const result = await loadProgramSchedulesAction(program.id);
+      if (requestId !== scheduleRequestIdRef.current) return;
+      setSchedulesLoading(false);
+      if (result.ok) setSchedules(result.data ?? []);
+      else {
+        // ★ 변경 (2026-12-10 — PR #77 검사): 실패를 따로 표시 → 회차 칸이 "불러오지 못했습니다" 를 보여 줌
+        setSchedules([]);
+        setSchedulesFailed(true);
+      }
+    });
   }
 
   // 조치 칸에서 [취소]가 눌리면: 기억을 비움 → 오른쪽 두 칸이 안내 글로 돌아감
   function handleCancel() {
+    scheduleRequestIdRef.current += 1;
     setSelectedProgramId(null);
+    setSchedules(null);
+    // ★ 변경 (2026-12-10 — PR #77 검사): 실패 표시도 지움
+    setSchedulesFailed(false);
   }
 
   return (
@@ -93,7 +126,12 @@ export function AdminProgramsTemplate({ programs }: AdminProgramsTemplateProps) 
         {/* 운영 상태 조치: 고른 프로그램 + [취소] 함수 */}
         <AdminProgramActionPanel program={selectedProgram} onCancel={handleCancel} />
         {/* 회차 현황: 같은 프로그램의 회차 */}
-        <AdminProgramSchedulePanel program={selectedProgram} />
+        <AdminProgramSchedulePanel
+          program={selectedProgram}
+          schedules={apiConnected ? schedules : null}
+          loading={schedulesLoading}
+          failed={apiConnected && schedulesFailed}
+        />
       </div>
     </div>
   );

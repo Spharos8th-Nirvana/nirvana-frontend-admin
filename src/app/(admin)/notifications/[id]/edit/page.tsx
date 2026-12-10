@@ -39,6 +39,7 @@ import { AdminBreadcrumb } from "@/features/admin/components/molecules/AdminBrea
 // 입력 묶음 (유일한 Client Component)
 import { AdminNotificationEditorTemplate } from "@/features/admin/components/templates/AdminNotificationEditorTemplate";
 // 임시 템플릿 5줄
+import { getAdminNotificationTemplate } from "@/features/admin/api/admin-notification-api";
 import { adminNotificationTemplates } from "@/features/admin/data/admin-notifications";
 // ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): 주소의 템플릿 검색 조건 정리 · 주소 뒤 글자 도우미 (목록 화면과 같은 규칙)
 import {
@@ -66,10 +67,13 @@ export default async function AdminNotificationEditPage({
 }: AdminNotificationEditPageProps) {
   // 주소의 [id] 글자를 꺼냄 (예: "ntf-004")
   const { id } = await params;
-  // 같은 id 의 템플릿 찾기 (없으면 undefined)
-  const template = adminNotificationTemplates.find((item) => item.id === id);
-  // 없는 번호면 404
+  const detailResult = await getAdminNotificationTemplate(id);
+  const template =
+    detailResult.kind === "ok"
+      ? detailResult.data
+      : adminNotificationTemplates.find((item) => item.id === id);
   if (template === undefined) notFound();
+  const apiConnected = detailResult.kind === "ok";
   // ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): 주소의 조건 → 돌아갈 목록 주소 (모르는 값은 버림)
   const listHref = `/notifications${notificationTemplateSearchSuffix(
     parseNotificationTemplateSearch(await searchParams, adminNotificationTemplates),
@@ -90,7 +94,11 @@ export default async function AdminNotificationEditPage({
       <h1 className="text-display-30 font-bold text-ink">알림 템플릿 수정</h1>
       {/* 입력 묶음: 찾은 템플릿을 넘김 = 칸이 그 값으로 채워짐 */}
       {/* ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): listHref — [취소]가 돌아갈 목록 주소 */}
-      <AdminNotificationEditorTemplate listHref={listHref} template={template} />
+      <AdminNotificationEditorTemplate
+        listHref={listHref}
+        template={template}
+        apiConnected={apiConnected}
+      />
     </main>
   );
 }
