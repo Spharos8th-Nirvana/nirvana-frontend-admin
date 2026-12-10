@@ -10,9 +10,14 @@ if (!userAgent.startsWith(expectedUserAgentPrefix)) {
   process.exit(1);
 }
 
-if (process.version !== "v24.22.3") {
+// package.json engines와 같은 범위(24.22.3 이상 25 미만)를 허용합니다.
+// Vercel은 Node 24의 패치 버전을 자동으로 올리므로 정확히 한 버전만 허용하면 배포가 멈춥니다.
+const [major, minor, patch] = process.versions.node.split(".").map(Number);
+const isSupportedNode = major === 24 && (minor > 22 || (minor === 22 && patch >= 3));
+
+if (!isSupportedNode) {
   console.error(
-    `Node.js 버전이 일치하지 않습니다. 필요한 버전: v24.22.3 / 현재 버전: ${process.version}`,
+    `Node.js 버전이 맞지 않습니다. 필요한 버전: 24.22.3 이상 25 미만 / 현재 버전: ${process.version}`,
   );
   process.exit(1);
 }
