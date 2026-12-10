@@ -65,11 +65,19 @@ type AdminMemberSearchBarProps = Readonly<{
 // 선택칸에 넣을 목록들. "전체"는 "고르지 않음"을 뜻합니다.
 // value: 컴퓨터가 쓰는 값 (빈 글자 "" = 전체), label: 화면에 보이는 글자
 // ★ 변경 (Issue #18): 계정 상태에 "탈퇴 대기", "탈퇴" 를 추가했습니다. (표의 계정 상태 5가지와 맞춤)
+// ★ 변경 (2026-12-10): "가입 처리 중"(PENDING_REGISTRATION) 추가 — 표의 계정 상태 6가지와 맞춤
 const statusOptions = [
   { value: "", label: "전체" },
-  ...(["ACTIVE", "INACTIVE", "SUSPENDED", "WITHDRAWN_PENDING", "WITHDRAWN"] as const).map(
-    (value) => ({ value, label: adminMemberStatusLabels[value] }),
-  ),
+  ...(
+    [
+      "ACTIVE",
+      "INACTIVE",
+      "SUSPENDED",
+      "WITHDRAWN_PENDING",
+      "WITHDRAWN",
+      "PENDING_REGISTRATION",
+    ] as const
+  ).map((value) => ({ value, label: adminMemberStatusLabels[value] })),
 ];
 
 // 회원 유형 (임시 — DDL 에 없음)

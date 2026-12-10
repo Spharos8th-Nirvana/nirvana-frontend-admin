@@ -10,7 +10,9 @@
  * - TypeScript가 이 모양을 보고, 칸 이름을 틀리거나 빠뜨리면 미리 빨간 줄로 알려 줍니다.
  *
  * [값의 출처 — 기준: DDL로 데이터, Figma로 배치]
- * - 계정 상태: DDL userAccounts.status (ACTIVE · INACTIVE · SUSPENDED · WITHDRAWN_PENDING · WITHDRAWN)
+ * - 계정 상태: DDL userAccounts.status (ACTIVE · INACTIVE · SUSPENDED · WITHDRAWN_PENDING · WITHDRAWN · PENDING_REGISTRATION)
+ *   ★ 변경 (2026-12-10): 개발 서버 DDL 12-02 접수분에 PENDING_REGISTRATION 이 추가됨
+ *   (가입 접수 뒤 member 프로필 생성(ProfileCreated) 을 기다리는 잠깐의 상태, 받으면 ACTIVE)
  * - 가입 방식: DDL userAccounts.signupType (GENERAL · SOCIAL). 소셜이면 userSocialAccounts.provider (KAKAO · NAVER · GOOGLE)
  * - 화면 글자(정상, 카카오 등)는 아래 이름표로만 바꿉니다. 저장 값은 영어 코드입니다.
  * - 회원 유형 "일반 / 사찰"은 userAccounts 에 칸이 없습니다. 일반 회원과 운영자(operatorAccounts)는 다른 표입니다.
@@ -45,8 +47,9 @@ export type AdminMemberSignupType = "GENERAL" | "SOCIAL";
 export type AdminMemberSocialProvider = "KAKAO" | "NAVER" | "GOOGLE";
 
 /** 계정 상태. DDL userAccounts.status */
+// ★ 변경 (2026-12-10): PENDING_REGISTRATION(가입 처리 중) 추가 — DDL 12-02 변경과 맞춤
 export type AdminMemberStatus =
-  "ACTIVE" | "INACTIVE" | "SUSPENDED" | "WITHDRAWN_PENDING" | "WITHDRAWN";
+  "ACTIVE" | "INACTIVE" | "SUSPENDED" | "WITHDRAWN_PENDING" | "WITHDRAWN" | "PENDING_REGISTRATION";
 
 /** 계정 상태 코드 → 화면 글자 (Figma 배지) */
 export const adminMemberStatusLabels: Record<AdminMemberStatus, string> = {
@@ -55,6 +58,8 @@ export const adminMemberStatusLabels: Record<AdminMemberStatus, string> = {
   SUSPENDED: "이용 제한",
   WITHDRAWN_PENDING: "탈퇴 대기",
   WITHDRAWN: "탈퇴",
+  // ★ 변경 (2026-12-10): Figma 에 없는 상태라 뜻 그대로 적음 (가입 접수 → 프로필 생성 대기)
+  PENDING_REGISTRATION: "가입 처리 중",
 };
 
 /** 소셜 제공자 → 화면 글자 */
