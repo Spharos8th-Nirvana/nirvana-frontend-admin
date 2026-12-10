@@ -14,6 +14,7 @@ src/app/(admin)/
 └── <화면>/page.tsx        /<화면>
 
 src/features/admin/
+├── api/                  관리자 API 호출 (서버 전용, 세션의 접근 토큰 사용)
 ├── components/
 │   ├── atoms/
 │   ├── molecules/

@@ -2,7 +2,13 @@
 import "server-only";
 
 type LoginResult =
-  | { kind: "authenticated"; accountId: string; expiresIn: number; refreshToken: string }
+  | {
+      kind: "authenticated";
+      accountId: string;
+      expiresIn: number;
+      refreshToken: string;
+      accessToken: string;
+    }
   | { kind: "rejected" | "rate-limited" | "unavailable" };
 
 type LoginPayload = {
@@ -19,10 +25,10 @@ type LoginPayload = {
 
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-async function postAuth(path: string, body: Record<string, string>) {
+/** ★ 변경 (#24): 관리자 API 호출(admin-api.ts)도 같은 주소 검사를 쓰도록 꺼내 둡니다. */
+export function backendUrl(path: string) {
   const base = process.env.BACKEND_API_BASE_URL;
   if (!base) return null;
-
   try {
     const url = new URL(path, base);
     if (
@@ -32,6 +38,17 @@ async function postAuth(path: string, body: Record<string, string>) {
     ) {
       return null;
     }
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+async function postAuth(path: string, body: Record<string, string>) {
+  const url = backendUrl(path);
+  if (!url) return null;
+
+  try {
     return await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -74,6 +91,7 @@ export async function authenticateAdmin(email: string, password: string): Promis
       accountId: data.accountUuid,
       expiresIn: data.expiresIn,
       refreshToken: data.refreshToken,
+      accessToken: data.accessToken,
     };
   } catch {
     return { kind: "unavailable" };
@@ -102,7 +120,11 @@ export async function refreshAdminSession(refreshToken: string) {
     ) {
       return null;
     }
-    return { refreshToken: data.refreshToken, expiresIn: data.expiresIn };
+    return {
+      refreshToken: data.refreshToken,
+      accessToken: data.accessToken,
+      expiresIn: data.expiresIn,
+    };
   } catch {
     return null;
   }
