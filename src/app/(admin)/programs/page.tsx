@@ -42,6 +42,9 @@ import type { Metadata } from "next";
 import { AdminProgramSearchBar } from "@/features/admin/components/molecules/AdminProgramSearchBar";
 // 목록 + 운영 상태 조치 + 회차 현황 묶음 (유일한 Client Component)
 import { AdminProgramsTemplate } from "@/features/admin/components/templates/AdminProgramsTemplate";
+// ★ 변경 (API 2단계): 프로그램 목록 API, 실패 시 임시 8개
+import { adminApiFallbackNotice } from "@/features/admin/api/admin-api-notice";
+import { getAdminPrograms } from "@/features/admin/api/admin-program-temple-api";
 // 임시 프로그램 데이터 8개
 import { adminPrograms } from "@/features/admin/data/admin-programs";
 // ★ 변경: 주소의 검색 조건 정리 + 목록 거르기 도우미
@@ -62,14 +65,23 @@ export const metadata: Metadata = {
 export default async function AdminProgramsPage({ searchParams }: PageProps) {
   // ★ 변경: 주소의 검색 조건 → 정리된 조건 (모르는 값은 "전체")
   const search = parseProgramSearch(await searchParams);
+  const listResult = await getAdminPrograms();
+  const programs = listResult.kind === "ok" ? listResult.data : adminPrograms;
+  const fallbackNotice = adminApiFallbackNotice(listResult, "프로그램");
   // ★ 변경: 조건에 맞는 것만 (조건이 없으면 전체 그대로)
-  const rows = filterPrograms(adminPrograms, search);
+  const rows = filterPrograms(programs, search);
 
   return (
     // 본문: 안쪽 여백 32px, 위에서 아래로 쌓기(사이 24px) — 다른 관리자 화면과 같음
     <main className="flex flex-col gap-6 p-8">
       {/* 페이지 큰 제목 (Figma 글자 "프로그램 관리") */}
       <h1 className="text-display-30 font-bold text-ink">프로그램 관리</h1>
+
+      {fallbackNotice ? (
+        <p role="status" className="text-label-13 text-muted">
+          {fallbackNotice}
+        </p>
+      ) : null}
 
       {/* 검색줄 (★ 변경 2026-12-03: 실제로 거름) */}
       <AdminProgramSearchBar values={search} />
