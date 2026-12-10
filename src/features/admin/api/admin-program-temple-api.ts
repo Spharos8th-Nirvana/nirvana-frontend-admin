@@ -12,7 +12,7 @@ import type { AdminProgram, AdminProgramCategory, AdminProgramStatus } from "../
 import type { AdminTemple, AdminTempleRegion, AdminTempleStatus } from "../types/admin-temple";
 import { adminApiGet, type AdminApiResult } from "./admin-api";
 
-const LIST_QUERY = `pageQuery=${encodeURIComponent(JSON.stringify({ page: 0, size: 100 }))}`;
+const LIST_QUERY = "page=0&size=100";
 
 type PageBody = {
   content?: unknown;
