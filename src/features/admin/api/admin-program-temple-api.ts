@@ -14,10 +14,12 @@ import type {
 import type {
   AdminProgram,
   AdminProgramCategory,
+  AdminProgramSchedule,
   AdminProgramStatus,
+  AdminScheduleStatus,
 } from "../types/admin-program";
 import type { AdminTemple, AdminTempleRegion, AdminTempleStatus } from "../types/admin-temple";
-import { adminApiGet, type AdminApiResult } from "./admin-api";
+import { adminApiGet, adminApiPost, type AdminApiResult } from "./admin-api";
 
 const LIST_QUERY = "page=0&size=100";
 
@@ -217,4 +219,113 @@ export function getAdminTemples(): Promise<AdminApiResult<AdminTemple[]>> {
 
 export function getAdminPrograms(): Promise<AdminApiResult<AdminProgram[]>> {
   return getPagedList("/api/v1/admin/programs", toProgram);
+}
+
+function isScheduleStatus(value: unknown): value is AdminScheduleStatus {
+  return value === "ACTIVE" || value === "SUSPENDED" || value === "INACTIVE";
+}
+
+function formatTimeOnly(value: unknown): string | null {
+  if (typeof value !== "string" || !value) return null;
+  return value.length >= 5 ? value.slice(0, 5) : value;
+}
+
+function toSchedule(item: unknown): AdminProgramSchedule | null {
+  if (!item || typeof item !== "object") return null;
+  const row = item as Record<string, unknown>;
+  const id = row.scheduleUuid;
+  const startDate = formatDateOnly(row.operationStartDate);
+  const startTime = formatTimeOnly(row.startTime);
+  const maxCapacity = row.maxCapacity;
+  const status = row.status;
+  if (
+    typeof id !== "string" ||
+    !id ||
+    !startDate ||
+    !startTime ||
+    typeof maxCapacity !== "number" ||
+    !Number.isSafeInteger(maxCapacity) ||
+    !isScheduleStatus(status)
+  ) {
+    return null;
+  }
+  return {
+    id,
+    startDate,
+    startTime,
+    maxCapacity,
+    confirmedCount: 0,
+    pendingCount: 0,
+    status,
+  };
+}
+
+export function getAdminTempleApprovalRequest(
+  approvalRequestUuid: string,
+): Promise<AdminApiResult<AdminOperatorApplication>> {
+  return adminApiGet(`/api/v1/admin/temples/approval-requests/${approvalRequestUuid}`).then((result) => {
+    if (result.kind !== "ok") return result;
+    const application = toApprovalApplication(result.data);
+    if (!application) return { kind: "unavailable" };
+    return { kind: "ok", data: application };
+  });
+}
+
+function parseApprovalResult(result: AdminApiResult<unknown>): AdminApiResult<AdminOperatorApplication> {
+  if (result.kind !== "ok") return result;
+  const application = toApprovalApplication(result.data);
+  if (!application) return { kind: "unavailable" };
+  return { kind: "ok", data: application };
+}
+
+export function approveAdminTempleApprovalRequest(
+  approvalRequestUuid: string,
+  adminUuid: string,
+): Promise<AdminApiResult<AdminOperatorApplication>> {
+  const query = `adminUuid=${encodeURIComponent(adminUuid)}`;
+  return adminApiPost(
+    `/api/v1/admin/temples/approval-requests/${approvalRequestUuid}/approve?${query}`,
+  ).then(parseApprovalResult);
+}
+
+export function rejectAdminTempleApprovalRequest(
+  approvalRequestUuid: string,
+  adminUuid: string,
+  rejectReason: string,
+): Promise<AdminApiResult<AdminOperatorApplication>> {
+  const query = `adminUuid=${encodeURIComponent(adminUuid)}`;
+  return adminApiPost(
+    `/api/v1/admin/temples/approval-requests/${approvalRequestUuid}/reject?${query}`,
+    { rejectReason },
+  ).then(parseApprovalResult);
+}
+
+export function getAdminTempleDetail(templeUuid: string): Promise<AdminApiResult<AdminTemple>> {
+  return adminApiGet(`/api/v1/admin/temples/${templeUuid}`).then((result) => {
+    if (result.kind !== "ok") return result;
+    const temple = toTemple(result.data);
+    if (!temple) return { kind: "unavailable" };
+    return { kind: "ok", data: temple };
+  });
+}
+
+export function getAdminProgramDetail(programUuid: string): Promise<AdminApiResult<AdminProgram>> {
+  return adminApiGet(`/api/v1/admin/programs/${programUuid}`).then((result) => {
+    if (result.kind !== "ok") return result;
+    const program = toProgram(result.data);
+    if (!program) return { kind: "unavailable" };
+    return { kind: "ok", data: program };
+  });
+}
+
+export async function getAdminProgramSchedules(
+  programUuid: string,
+): Promise<AdminApiResult<AdminProgramSchedule[]>> {
+  const result = await adminApiGet(`/api/v1/admin/programs/${programUuid}/schedules?${LIST_QUERY}`);
+  if (result.kind !== "ok") return result;
+  const content = parsePageContent(result.data);
+  if (!content) return { kind: "unavailable" };
+  const rows = content.map(toSchedule);
+  if (rows.some((row) => row === null)) return { kind: "unavailable" };
+  return { kind: "ok", data: rows as AdminProgramSchedule[] };
 }
