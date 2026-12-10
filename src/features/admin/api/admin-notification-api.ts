@@ -18,7 +18,9 @@ import {
   type AdminApiResult,
 } from "./admin-api";
 
-const LIST_QUERY = `pageQuery=${encodeURIComponent(JSON.stringify({ page: 0, size: 100 }))}`;
+// ★ 변경 (2026-12-10 — PR #77 리뷰 2번): 예전 pageQuery={"page":0,"size":100} (JSON 한 덩어리) 는 백엔드가 무시해 20건만 왔음
+//   AdminTemplateController · AdminDeliveryController 는 PageQuery(page, size 따로) → program-temple 쪽(#75)과 같은 모양으로
+const LIST_QUERY = "page=0&size=100";
 
 type PageBody = { content?: unknown };
 
@@ -29,27 +31,56 @@ function parsePageContent(data: unknown): unknown[] | null {
   return content;
 }
 
-function formatDateOnly(value: unknown): string | null {
+// ★ 변경 (2026-12-10 — PR #77 리뷰 4번): 기록 시각(createdAt · sentAt · updatedAt, Swagger date-time)을 한국 시간으로
+//   예전: getHours() 등 = 서버 컴퓨터 시계 → Vercel 서버(UTC)에서는 한국보다 9시간 이르게 보였음
+//   예전 formatDateOnly: 앞 10글자 자르기 → 한국 0~9시 기록은 날짜가 하루 앞으로 보였음
+//   지금: 시간대(Z · +09:00 …)가 붙은 값만 Intl.DateTimeFormat(timeZone "Asia/Seoul") 로 바꿈 (팀 규칙 06 6.16)
+//         시간대가 없는 값은 어느 시간대인지 몰라 바꾸지 않고 글자 그대로 씀 (6.16: 오프셋 없는 값을 new Date 로 읽지 않음)
+const SEOUL_DATE_TIME = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+// 시간대가 붙은 ISO 시각인지 (끝이 Z 또는 +09:00 같은 모양)
+const HAS_OFFSET = /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
+// 시간대 없는 값을 글자 그대로 나눌 때 (예 "2026-12-10T05:40:00" · "2026-12-10")
+const PLAIN_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/;
+
+// 기록 시각 → { 날짜 "2026.12.10", 시각 "14:40" | null }. 모양이 다르면 null
+function toSeoulParts(value: unknown): { date: string; time: string | null } | null {
   if (typeof value !== "string" || !value) return null;
-  const datePart = value.slice(0, 10);
-  const [y, m, d] = datePart.split("-");
-  if (!y || !m || !d) return null;
-  return `${y}.${m}.${d}`;
+  if (HAS_OFFSET.test(value)) {
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return null;
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      SEOUL_DATE_TIME.formatToParts(parsed).find((p) => p.type === type)?.value ?? "";
+    return {
+      date: `${part("year")}.${part("month")}.${part("day")}`,
+      time: `${part("hour")}:${part("minute")}`,
+    };
+  }
+  const match = PLAIN_DATE_TIME.exec(value);
+  if (!match) return null;
+  return {
+    date: `${match[1]}.${match[2]}.${match[3]}`,
+    time: match[4] ? `${match[4]}:${match[5]}` : null,
+  };
 }
 
+// 날짜만 (예 템플릿 수정일) — 한국 날짜 기준
+function formatDateOnly(value: unknown): string | null {
+  return toSeoulParts(value)?.date ?? null;
+}
+
+// 날짜 + 시각 (예 발송 요청 시각 · 성공 시각) — 한국 시간 기준
 function formatDateTime(value: unknown): string | null {
-  if (typeof value !== "string" || !value) return null;
-  const parsed = new Date(value);
-  if (!Number.isNaN(parsed.getTime())) {
-    const y = parsed.getFullYear();
-    const m = String(parsed.getMonth() + 1).padStart(2, "0");
-    const d = String(parsed.getDate()).padStart(2, "0");
-    const h = String(parsed.getHours()).padStart(2, "0");
-    const min = String(parsed.getMinutes()).padStart(2, "0");
-    return `${y}.${m}.${d} ${h}:${min}`;
-  }
-  const dateOnly = formatDateOnly(value);
-  return dateOnly;
+  const parts = toSeoulParts(value);
+  if (!parts) return null;
+  return parts.time ? `${parts.date} ${parts.time}` : parts.date;
 }
 
 function isChannel(value: unknown): value is AdminNotificationChannel {
@@ -176,14 +207,17 @@ export function createAdminNotificationTemplate(
   );
 }
 
+// ★ 변경 (2026-12-10 — PR #77 리뷰 3번): PUT 은 UpdateTemplateRequest(title, content)만 받음
+//   예전에는 유형 · 채널 · 사용 여부까지 보내서 "저장했습니다" 가 떠도 그 값은 반영되지 않았음
+//   → 제목 · 내용만 보냄. 유형 · 채널은 바꿀 수 없고, 사용 여부는 목록의 [사용/사용 중지](PATCH …/active)로 바꿈
 export function updateAdminNotificationTemplate(
   templateUuid: string,
-  values: AdminNotificationFormValues,
+  values: Pick<AdminNotificationFormValues, "title" | "content">,
 ): Promise<AdminApiResult<AdminNotificationTemplate>> {
-  return adminApiPut(
-    `/api/v1/admin/notification-templates/${templateUuid}`,
-    templateBody(values),
-  ).then(parseTemplateResult);
+  return adminApiPut(`/api/v1/admin/notification-templates/${templateUuid}`, {
+    title: values.title.trim(),
+    content: values.content.trim(),
+  }).then(parseTemplateResult);
 }
 
 export function patchAdminNotificationTemplateActive(

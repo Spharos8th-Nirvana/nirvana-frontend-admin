@@ -301,26 +301,24 @@ function parseApprovalResult(
   return { kind: "ok", data: application };
 }
 
+// ★ 변경 (2026-12-10 — PR #77 리뷰 5번): 주소 뒤 ?adminUuid=… 를 뺌
+//   백엔드는 처리한 관리자를 로그인 토큰(@LoginAccount)에서 읽고 이 값은 쓰지 않음 → 보내면 헷갈리기만 함
 export function approveAdminTempleApprovalRequest(
   approvalRequestUuid: string,
-  adminUuid: string,
 ): Promise<AdminApiResult<AdminOperatorApplication>> {
-  const query = `adminUuid=${encodeURIComponent(adminUuid)}`;
   return adminApiPost(
-    `/api/v1/admin/temples/approval-requests/${approvalRequestUuid}/approve?${query}`,
+    `/api/v1/admin/temples/approval-requests/${approvalRequestUuid}/approve`,
   ).then(parseApprovalResult);
 }
 
+// ★ 변경 (2026-12-10 — PR #77 리뷰 5번): 반려도 같음 (?adminUuid 뺌, 사유는 그대로 본문에)
 export function rejectAdminTempleApprovalRequest(
   approvalRequestUuid: string,
-  adminUuid: string,
   rejectReason: string,
 ): Promise<AdminApiResult<AdminOperatorApplication>> {
-  const query = `adminUuid=${encodeURIComponent(adminUuid)}`;
-  return adminApiPost(
-    `/api/v1/admin/temples/approval-requests/${approvalRequestUuid}/reject?${query}`,
-    { rejectReason },
-  ).then(parseApprovalResult);
+  return adminApiPost(`/api/v1/admin/temples/approval-requests/${approvalRequestUuid}/reject`, {
+    rejectReason,
+  }).then(parseApprovalResult);
 }
 
 export function getAdminTempleDetail(templeUuid: string): Promise<AdminApiResult<AdminTemple>> {

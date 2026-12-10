@@ -22,6 +22,8 @@
  * 2) useState 로 입력값 상자(values)·미리보기 열림·안내 글을 기억합니다. 처음 값은 createInitialValues 가 만듭니다.
  * 3) 입력칸이 바뀌면 handleChange 가 바뀐 칸만 덮어쓴 새 상자로 바꿉니다.
  * 4) [저장] → handleSubmit 이 빈 칸을 검사해 안내 글을 정합니다 (저장은 안 함)
+ * ★ 변경 (2026-12-10 — PR #77 리뷰 3번): 수정 화면에서는 유형 · 채널 · 사용 칸을 잠그고(AdminNotificationEditorFields 의 lockFixedFields),
+ *   서버에는 제목 · 내용만 저장됩니다 (api 의 updateAdminNotificationTemplate). 사용 여부는 목록의 [사용/사용 중지] 로 바꿉니다.
  *
  * [연결점]
  * - 가져다 쓰는 것: Link, useState·FormEvent, AdminNotificationEditorFields (organisms), 이름표·모양 (types/admin-notification.ts)
@@ -168,7 +170,12 @@ export function AdminNotificationEditorTemplate({
       className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-6"
     >
       {/* 입력칸 묶음 */}
-      <AdminNotificationEditorFields values={values} onChange={handleChange} />
+      {/* ★ 변경 (2026-12-10 — PR #77 리뷰 3번): 수정 화면(template 있음)이면 유형 · 채널 · 사용을 잠금 — 서버 수정은 제목 · 내용만 받음 */}
+      <AdminNotificationEditorFields
+        values={values}
+        onChange={handleChange}
+        lockFixedFields={template !== undefined}
+      />
 
       {/* 안내 글: 있을 때만. role="status" = 바뀌면 화면 읽기 프로그램이 읽어 줌 */}
       {message !== null && (
