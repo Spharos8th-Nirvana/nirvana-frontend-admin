@@ -62,7 +62,7 @@ function isCode<T extends string>(labels: Record<T, string>, value: unknown): va
 }
 
 // 거래 시각(Swagger date-time) → 한국 시간 "2026.12.10 14:40"
-//   팀 규칙 06 6.16 · PR #77 리뷰 4번과 같은 방식: 시간대가 붙은 값만 Asia/Seoul 로, 없는 값은 글자 그대로
+// 결제 서비스는 UTC로 실행되고 createdAt을 LocalDateTime으로 직렬화해 오프셋이 생략될 수 있습니다.
 const SEOUL_DATE_TIME = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul",
   year: "numeric",
@@ -73,22 +73,25 @@ const SEOUL_DATE_TIME = new Intl.DateTimeFormat("ko-KR", {
   hourCycle: "h23",
 });
 const HAS_OFFSET = /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
-const PLAIN_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/;
+const UTC_DATE_TIME_WITHOUT_OFFSET = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
+const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function formatSeoulDateTime(value: unknown): string | undefined {
   if (typeof value !== "string" || !value) return undefined;
-  if (HAS_OFFSET.test(value)) {
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) return undefined;
-    const part = (type: Intl.DateTimeFormatPartTypes) =>
-      SEOUL_DATE_TIME.formatToParts(parsed).find((p) => p.type === type)?.value ?? "";
-    return `${part("year")}.${part("month")}.${part("day")} ${part("hour")}:${part("minute")}`;
+  const dateOnly = PLAIN_DATE.exec(value);
+  if (dateOnly) {
+    return `${dateOnly[1]}.${dateOnly[2]}.${dateOnly[3]}`;
   }
-  const match = PLAIN_DATE_TIME.exec(value);
-  if (!match) return undefined;
-  return match[4]
-    ? `${match[1]}.${match[2]}.${match[3]} ${match[4]}:${match[5]}`
-    : `${match[1]}.${match[2]}.${match[3]}`;
+  const timestamp = UTC_DATE_TIME_WITHOUT_OFFSET.test(value)
+    ? `${value.replace(" ", "T")}Z`
+    : value;
+  if (!HAS_OFFSET.test(timestamp)) return undefined;
+  const parsed = new Date(timestamp);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  const parts = SEOUL_DATE_TIME.formatToParts(parsed);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}.${part("month")}.${part("day")} ${part("hour")}:${part("minute")}`;
 }
 
 // 서버 한 줄 → 화면 한 줄. 꼭 필요한 칸이 없거나 값이 모르는 코드면 null (그 줄만 건너뜀)

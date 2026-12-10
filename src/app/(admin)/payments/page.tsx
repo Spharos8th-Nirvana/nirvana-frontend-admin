@@ -9,7 +9,7 @@
  *   API 가 생기면 search 를 API 에 넘기고 filterPayments 만 빼면 됩니다.
  *
  * ★ 변경 (2026-12-10 — 관리자 API 연결 ④-1, 상태 값은 서버 것 그대로 = A안): 서버 거래 목록을 먼저 받습니다.
- *   - 검색 조건을 서버(GET /api/v1/admin/payments)에 넘기고, 받은 목록에도 같은 조건을 한 번 더 적용합니다.
+ *   - 검색 조건을 서버(GET /api/v1/admin/payments)에 넘깁니다. 번호 검색은 서버가 처리하고, 나머지 조건은 받은 목록에도 적용합니다.
  *   - 요약 카드는 서버 목록이면 "불러온 목록(검색 조건 적용, 최대 100건)" 으로 세고, 그 기준을 카드 아래에 적습니다.
  *   - 실패하면(401 · 403 · 그 밖) 예전처럼 임시 거래 8건 + 공용 안내 문장(adminApiFallbackNotice — 다른 화면과 같은 문장).
  *   - 모양이 다른 줄은 api 파일에서 건너뛰고, 건너뛴 수를 안내합니다.
@@ -75,9 +75,10 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps) {
   // ★ 변경 (④-1): 서버 거래 목록을 먼저 받음 (검색 조건을 함께 넘김)
   const result = await getAdminPayments(search);
   const serverPayments = result.kind === "ok" ? result.data.payments : null;
-  // ★ 변경: 조건에 맞는 것만 (조건이 없으면 전체 그대로)
-  // ★ 변경 (④-1): 서버 목록이면 그 목록에, 아니면 임시 8건에 같은 조건을 적용
-  const rows = filterPayments(serverPayments ?? adminPayments, search);
+  // 서버는 화면에 표시하지 않는 예약·거래 UUID로도 검색하므로 번호 조건을 다시 적용하지 않습니다.
+  const rows = serverPayments
+    ? filterPayments(serverPayments, { ...search, number: "" })
+    : filterPayments(adminPayments, search);
   // ★ 변경 (④-1): 요약 카드 기준 — 서버 목록이면 불러온 목록(검색 조건 적용), 아니면 예전처럼 임시 전체
   const cardPayments = serverPayments ? rows : adminPayments;
   // ★ 변경 (④-1): 실패 안내 (공용 함수 — 401 · 403 · 그 밖 문장이 다른 화면과 같음)
