@@ -66,7 +66,8 @@ async function memberRequest<T>(
     if (!response.ok) return { kind: "unavailable" };
 
     const payload = (await response.json()) as { success?: boolean; data?: T } | null;
-    if (payload?.success === true && payload.data != null) return { kind: "ok", data: payload.data };
+    if (payload?.success === true && payload.data != null)
+      return { kind: "ok", data: payload.data };
     return { kind: "unavailable" };
   } catch {
     return { kind: "unavailable" };
@@ -96,14 +97,14 @@ export async function listAdminMembers(search: AdminMemberSearch) {
   if (search.join === "GENERAL") params.set("signupType", "GENERAL");
   else if (search.join) params.set("socialProvider", search.join);
 
-  const result = await memberRequest<MemberPage>(`${membersPath}?${params}`);
+  const result = await memberRequest<MemberPage>("GET", `${membersPath}?${params}`);
   if (result.kind !== "ok") return result;
   const { items, ...page } = result.data;
   return { kind: "ok" as const, data: { ...page, members: items.map(toMember) } };
 }
 
 export async function getAdminMember(id: string): Promise<MemberApiResult<AdminMember>> {
-  const result = await memberRequest<MemberDto>(`${membersPath}/${id}`);
+  const result = await memberRequest<MemberDto>("GET", `${membersPath}/${id}`);
   return result.kind === "ok" ? { kind: "ok", data: toMember(result.data) } : result;
 }
 
