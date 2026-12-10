@@ -352,3 +352,102 @@ export async function getAdminProgramSchedules(
   if (rows.some((row) => row === null)) return { kind: "unavailable" };
   return { kind: "ok", data: rows as AdminProgramSchedule[] };
 }
+
+// ───────── ★ 변경 (2026-12-10 — 관리자 API 연결 5단계): 프로그램 관리자 운영 중지 · 재개 ─────────
+//   GET  /api/v1/admin/programs/{programUuid}          → 관리자 중지 여부 · 사유 · 시각 (목록 API 에는 이 칸이 없음)
+//   POST /api/v1/admin/programs/{programUuid}/suspend  → 본문 { reason } (필수, 500자 이내)
+//   POST /api/v1/admin/programs/{programUuid}/resume   → 본문 없음
+//   세 API 모두 ProgramManagementResponse 를 돌려주므로, 같은 함수(toProgramSuspension)로 필요한 칸만 꺼냄
+
+/** 프로그램 하나의 관리자 중지 상태 (오른쪽 "운영 상태 조치" 칸에 보임) */
+export type AdminProgramSuspension = {
+  /** 관리자가 강제로 멈췄는지. DDL programs.adminSuspended */
+  adminSuspended: boolean;
+  /** 중지 사유. 중지일 때만. DDL adminSuspendReason (VARCHAR 500) */
+  adminSuspendReason?: string;
+  /** 중지 시각 "2026.12.10 14:40" (한국 시간). 중지일 때만. DDL adminSuspendedAt (DATETIME) */
+  adminSuspendedAt?: string;
+};
+
+// 기록 시각(Swagger date-time) → 한국 시간 "2026.12.10 14:40"
+//   팀 규칙 06 6.16 · PR #77 리뷰 4번과 같은 방식: 시간대가 붙은 값만 Asia/Seoul 로 바꾸고, 없는 값은 글자 그대로
+const SEOUL_DATE_TIME = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const HAS_OFFSET = /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
+const PLAIN_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/;
+
+function formatSeoulDateTime(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value) return undefined;
+  if (HAS_OFFSET.test(value)) {
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return undefined;
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      SEOUL_DATE_TIME.formatToParts(parsed).find((p) => p.type === type)?.value ?? "";
+    return `${part("year")}.${part("month")}.${part("day")} ${part("hour")}:${part("minute")}`;
+  }
+  const match = PLAIN_DATE_TIME.exec(value);
+  if (!match) return undefined;
+  return match[4]
+    ? `${match[1]}.${match[2]}.${match[3]} ${match[4]}:${match[5]}`
+    : `${match[1]}.${match[2]}.${match[3]}`;
+}
+
+// 서버 응답 → 관리자 중지 상태. adminSuspended 가 참/거짓이 아니면 모양이 다른 것 → null
+function toProgramSuspension(item: unknown): AdminProgramSuspension | null {
+  if (!item || typeof item !== "object") return null;
+  const row = item as Record<string, unknown>;
+  if (typeof row.adminSuspended !== "boolean") return null;
+  if (!row.adminSuspended) return { adminSuspended: false };
+  const reason = typeof row.adminSuspendReason === "string" ? row.adminSuspendReason : undefined;
+  const suspendedAt = formatSeoulDateTime(row.adminSuspendedAt);
+  return {
+    adminSuspended: true,
+    ...(reason ? { adminSuspendReason: reason } : {}),
+    ...(suspendedAt ? { adminSuspendedAt: suspendedAt } : {}),
+  };
+}
+
+// 공통: 응답을 관리자 중지 상태로 바꾸고, 모양이 다르면 unavailable
+function parseSuspensionResult(
+  result: AdminApiResult<unknown>,
+): AdminApiResult<AdminProgramSuspension> {
+  if (result.kind !== "ok") return result;
+  const suspension = toProgramSuspension(result.data);
+  if (!suspension) return { kind: "unavailable" };
+  return { kind: "ok", data: suspension };
+}
+
+// 고른 프로그램의 관리자 중지 상태 불러오기 (상세 API)
+export function getAdminProgramSuspension(
+  programUuid: string,
+): Promise<AdminApiResult<AdminProgramSuspension>> {
+  return adminApiGet(`/api/v1/admin/programs/${encodeURIComponent(programUuid)}`).then(
+    parseSuspensionResult,
+  );
+}
+
+// 관리자 운영 중지 (사유 필수). 사유 검사는 Server Action 이 먼저 함
+export function suspendAdminProgram(
+  programUuid: string,
+  reason: string,
+): Promise<AdminApiResult<AdminProgramSuspension>> {
+  return adminApiPost(`/api/v1/admin/programs/${encodeURIComponent(programUuid)}/suspend`, {
+    reason,
+  }).then(parseSuspensionResult);
+}
+
+// 관리자 운영 재개 (본문 없음)
+export function resumeAdminProgram(
+  programUuid: string,
+): Promise<AdminApiResult<AdminProgramSuspension>> {
+  return adminApiPost(`/api/v1/admin/programs/${encodeURIComponent(programUuid)}/resume`).then(
+    parseSuspensionResult,
+  );
+}
