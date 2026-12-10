@@ -22,6 +22,7 @@ import type { AdminTemple, AdminTempleRegion, AdminTempleStatus } from "../types
 import { adminApiGet, adminApiPost, type AdminApiResult } from "./admin-api";
 
 const LIST_QUERY = "page=0&size=100";
+const SCHEDULE_LIST_QUERY = "page=0&size=100";
 
 type PageBody = {
   content?: unknown;
@@ -325,7 +326,9 @@ export function getAdminProgramDetail(programUuid: string): Promise<AdminApiResu
 export async function getAdminProgramSchedules(
   programUuid: string,
 ): Promise<AdminApiResult<AdminProgramSchedule[]>> {
-  const result = await adminApiGet(`/api/v1/admin/programs/${programUuid}/schedules?${LIST_QUERY}`);
+  const result = await adminApiGet(
+    `/api/v1/admin/programs/${programUuid}/schedules?${SCHEDULE_LIST_QUERY}`,
+  );
   if (result.kind !== "ok") return result;
   const content = parsePageContent(result.data);
   if (!content) return { kind: "unavailable" };

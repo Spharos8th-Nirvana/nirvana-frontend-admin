@@ -41,7 +41,7 @@
 "use client";
 
 // useState: 값이 바뀌면 화면을 다시 그려 주는 "기억 상자"
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { loadProgramSchedulesAction } from "@/features/admin/actions/admin-program-actions";
 import type { AdminProgramSchedule } from "@/features/admin/types/admin-program";
 // 프로그램 한 개의 모양
@@ -68,6 +68,8 @@ export function AdminProgramsTemplate({ programs, apiConnected }: AdminProgramsT
   // ★ 변경 (2026-12-10 — PR #77 검사): 회차를 못 불러왔는지. 예전에는 실패해도 빈 목록이라 "등록된 회차가 없습니다" 로 잘못 보였음
   const [schedulesFailed, setSchedulesFailed] = useState(false);
   const [, startTransition] = useTransition();
+  // ★ 변경 (2026-12-10 — PR #77 리뷰): 빠르게 프로그램을 바꿔 고를 때 이전 요청 응답이 섞이지 않게 함
+  const scheduleRequestIdRef = useRef(0);
 
   // 기억한 번호로 목록에서 그 프로그램 찾기 (없으면 null)
   const selectedProgram = programs.find((program) => program.id === selectedProgramId) ?? null;
@@ -79,10 +81,13 @@ export function AdminProgramsTemplate({ programs, apiConnected }: AdminProgramsT
       setSchedules(null);
       return;
     }
+    const requestId = ++scheduleRequestIdRef.current;
     setSchedulesLoading(true);
     setSchedulesFailed(false);
+    setSchedules(null);
     startTransition(async () => {
       const result = await loadProgramSchedulesAction(program.id);
+      if (requestId !== scheduleRequestIdRef.current) return;
       setSchedulesLoading(false);
       if (result.ok) setSchedules(result.data ?? []);
       else {
@@ -95,6 +100,7 @@ export function AdminProgramsTemplate({ programs, apiConnected }: AdminProgramsT
 
   // 조치 칸에서 [취소]가 눌리면: 기억을 비움 → 오른쪽 두 칸이 안내 글로 돌아감
   function handleCancel() {
+    scheduleRequestIdRef.current += 1;
     setSelectedProgramId(null);
     setSchedules(null);
     // ★ 변경 (2026-12-10 — PR #77 검사): 실패 표시도 지움

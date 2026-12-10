@@ -51,7 +51,6 @@ import {
   createCommunityCategoryAction,
   renameCommunityCategoryAction,
   restoreCommunityCategoryAction,
-  saveCommunityCategoryOrderAction,
 } from "@/features/admin/actions/admin-community-actions";
 // 카테고리 이름 최대 글자 수 (값)
 import { ADMIN_CATEGORY_NAME_MAX_LENGTH } from "@/features/admin/types/admin-community";
@@ -165,37 +164,14 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
     setListMessage(null);
   }
 
-  // [순서 저장]: 지금 순서를 저장한 순서로 기억 (서버로는 안 보냄)
+  // [순서 저장]: 지금 순서를 저장한 순서로 기억 (임시 데이터일 때만 — API 연결 시에는 일괄 저장 API 가 없어 버튼을 끔)
   function handleSaveOrder() {
     // ★ 변경 (2026-12-10 — PR #77 검사): 새 작업을 시작하면 다른 칸의 지난 안내를 지움 (두 안내가 겹쳐 보이지 않게)
     setCreateMessage(null);
-    if (!apiConnected) {
-      setSavedOrder(activeCategories.map((item) => item.id));
-      setListMessage({
-        kind: "info",
-        text: "순서를 바꿨습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.",
-      });
-      return;
-    }
-    const updates = activeCategories.map((item, index) => ({
-      categoryUuid: item.id,
-      sortOrder: index + 1,
-    }));
-    startTransition(async () => {
-      const result = await saveCommunityCategoryOrderAction(updates);
-      if (!result.ok) {
-        // ★ 변경 (2026-12-10 — PR #77 검사): 순서는 카테고리마다 하나씩 저장하므로 중간까지만 저장됐을 수 있음
-        //   → 서버 목록을 다시 불러와 화면을 실제 상태로 맞추고, 그 사실을 안내
-        setListMessage({
-          kind: "error",
-          text: `${result.message} 일부만 저장됐을 수 있어 서버 목록을 다시 불러왔습니다.`,
-        });
-        router.refresh();
-        return;
-      }
-      setSavedOrder(activeCategories.map((item) => item.id));
-      setListMessage({ kind: "info", text: "순서를 저장했습니다." });
-      router.refresh();
+    setSavedOrder(activeCategories.map((item) => item.id));
+    setListMessage({
+      kind: "info",
+      text: "순서를 바꿨습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.",
     });
   }
 
@@ -370,6 +346,7 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
           editingId={editingId}
           hasOrderChanges={hasOrderChanges}
           message={listMessage}
+          orderSaveEnabled={!apiConnected}
           onMove={handleMove}
           onStartRename={handleStartRename}
           onRename={handleRename}

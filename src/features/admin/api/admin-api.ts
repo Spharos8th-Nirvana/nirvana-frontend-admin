@@ -64,7 +64,7 @@ async function adminApiRequest(
 
   try {
     const response = await fetch(url, init);
-    return parseEnvelope(response);
+    return await parseEnvelope(response);
   } catch {
     return { kind: "unavailable" };
   }

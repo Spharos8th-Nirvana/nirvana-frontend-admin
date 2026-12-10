@@ -32,6 +32,7 @@ export async function renameCommunityCategoryAction(
   return fromApiResult(result, FAIL);
 }
 
+/** 일괄 순서 저장 API 가 생기기 전까지 화면에서 호출하지 않음 (PR #77 리뷰). */
 export async function saveCommunityCategoryOrderAction(
   updates: ReadonlyArray<{ categoryUuid: string; sortOrder: number }>,
 ): Promise<AdminActionResult> {

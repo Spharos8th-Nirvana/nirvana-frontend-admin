@@ -47,6 +47,8 @@ type AdminCategoryActiveTableProps = Readonly<{
   categories: AdminBoardCategory[];
   editingId: string | null;
   hasOrderChanges: boolean;
+  /** API 연결 시 일괄 순서 저장 API 가 없으면 false (PR #77 리뷰) */
+  orderSaveEnabled?: boolean;
   message: CategoryMessage | null;
   // 순서 바꾸기: direction -1 = 위로, 1 = 아래로
   onMove: (id: string, direction: -1 | 1) => void;
@@ -88,6 +90,7 @@ export function AdminCategoryActiveTable({
   categories,
   editingId,
   hasOrderChanges,
+  orderSaveEnabled = true,
   message,
   onMove,
   onStartRename,
@@ -111,9 +114,9 @@ export function AdminCategoryActiveTable({
           </h2>
           {/* 안내 한 줄 (Figma 글자를 버튼 방식에 맞게) */}
           <p className="text-label-12 text-muted">
-            {/* ★ 변경 (2026-12-07 — 화면 메모 정리): "지금은 이 화면 안에서만 바뀌고, 서버 저장은 로그인 뒤" 는 개발 상태라 뺌 */}
-            [↑][↓]로 줄을 옮긴 뒤 [순서 저장]을 누르세요. 맨 위 줄은 [↑], 맨 아래 줄은 [↓]를 쓸 수
-            없어요.
+            {orderSaveEnabled
+              ? "[↑][↓]로 줄을 옮긴 뒤 [순서 저장]을 누르세요. 맨 위 줄은 [↑], 맨 아래 줄은 [↓]를 쓸 수 없어요."
+              : "[↑][↓]로 미리 볼 순서는 바꿀 수 있지만, [순서 저장]은 일괄 API가 준비될 때까지 사용할 수 없습니다. 이름 수정·보관만 서버에 반영됩니다."}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -129,9 +132,17 @@ export function AdminCategoryActiveTable({
           <button
             type="button"
             onClick={onSaveOrder}
-            disabled={!hasOrderChanges}
-            title={!hasOrderChanges ? orderSaveUnavailable : undefined}
-            aria-describedby={!hasOrderChanges ? "admin-category-order-save-note" : undefined}
+            disabled={!orderSaveEnabled || !hasOrderChanges}
+            title={
+              !orderSaveEnabled
+                ? "카테고리 순서를 한 번에 저장하는 API가 준비될 때까지 사용할 수 없습니다."
+                : !hasOrderChanges
+                  ? orderSaveUnavailable
+                  : undefined
+            }
+            aria-describedby={
+              orderSaveEnabled && !hasOrderChanges ? "admin-category-order-save-note" : undefined
+            }
             className="rounded-md bg-primary px-4 py-2 text-label-13 font-bold whitespace-nowrap text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
             순서 저장
