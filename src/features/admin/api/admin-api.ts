@@ -21,29 +21,67 @@ export type AdminApiResult<T> =
   // 주소 설정 없음, 서버 오류, 응답 모양이 다름
   | { kind: "unavailable" };
 
-export async function adminApiGet(path: string): Promise<AdminApiResult<unknown>> {
+type JsonEnvelope = { success?: unknown; data?: unknown };
+
+async function parseEnvelope(response: Response): Promise<AdminApiResult<unknown>> {
+  if (response.status === 401) return { kind: "unauthorized" };
+  if (response.status === 403) return { kind: "forbidden" };
+  if (!response.ok) return { kind: "unavailable" };
+
+  if (response.status === 204) return { kind: "ok", data: null };
+
+  const body = (await response.json()) as JsonEnvelope | null;
+  if (body?.success !== true || !("data" in body)) return { kind: "unavailable" };
+  return { kind: "ok", data: body.data };
+}
+
+async function adminApiRequest(
+  method: "GET" | "POST" | "PATCH" | "PUT",
+  path: string,
+  body?: unknown,
+): Promise<AdminApiResult<unknown>> {
   const session = await getAdminSession();
   if (!session) return { kind: "unauthorized" };
 
   const url = backendUrl(path);
   if (!url) return { kind: "unavailable" };
 
-  try {
-    const response = await fetch(url, {
-      method: "GET",
-      headers: { Accept: "application/json", Authorization: `Bearer ${session.accessToken}` },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (response.status === 401) return { kind: "unauthorized" };
-    if (response.status === 403) return { kind: "forbidden" };
-    if (!response.ok) return { kind: "unavailable" };
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    Authorization: `Bearer ${session.accessToken}`,
+  };
+  const init: RequestInit = {
+    method,
+    headers,
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
+  };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
 
-    const body = (await response.json()) as { success?: unknown; data?: unknown } | null;
-    if (body?.success !== true || !("data" in body)) return { kind: "unavailable" };
-    return { kind: "ok", data: body.data };
+  try {
+    const response = await fetch(url, init);
+    return await parseEnvelope(response);
   } catch {
     return { kind: "unavailable" };
   }
+}
+
+export async function adminApiGet(path: string): Promise<AdminApiResult<unknown>> {
+  return adminApiRequest("GET", path);
+}
+
+export async function adminApiPost(path: string, body?: unknown): Promise<AdminApiResult<unknown>> {
+  return adminApiRequest("POST", path, body);
+}
+
+export async function adminApiPatch(path: string, body: unknown): Promise<AdminApiResult<unknown>> {
+  return adminApiRequest("PATCH", path, body);
+}
+
+export async function adminApiPut(path: string, body: unknown): Promise<AdminApiResult<unknown>> {
+  return adminApiRequest("PUT", path, body);
 }

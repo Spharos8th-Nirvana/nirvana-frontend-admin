@@ -68,16 +68,7 @@ type AdminMemberSearchBarProps = Readonly<{
 // ★ 변경 (2026-12-10): "가입 처리 중"(PENDING_REGISTRATION) 추가 — 표의 계정 상태 6가지와 맞춤
 const statusOptions = [
   { value: "", label: "전체" },
-  ...(
-    [
-      "ACTIVE",
-      "INACTIVE",
-      "SUSPENDED",
-      "WITHDRAWN_PENDING",
-      "WITHDRAWN",
-      "PENDING_REGISTRATION",
-    ] as const
-  ).map((value) => ({ value, label: adminMemberStatusLabels[value] })),
+  ...Object.entries(adminMemberStatusLabels).map(([value, label]) => ({ value, label })),
 ];
 
 // 회원 유형 (임시 — DDL 에 없음)
@@ -99,7 +90,9 @@ const joinMethodOptions = [
 // 이름 붙여 내보내기
 export function AdminMemberSearchBar({ values }: AdminMemberSearchBarProps) {
   // ★ 변경: 조건이 하나라도 있으면 [초기화]를 보여 줌
-  const hasCondition = Object.values(values).some((value) => value !== "");
+  const hasCondition = Boolean(
+    values.keyword || values.status || values.memberType || values.join || values.size !== 20,
+  );
 
   // ★ 변경 (2026-12-04, 새 Admin #32 — [초기화] 뒤 검색칸 맞추기): 검색 조건 전체를 글자 하나로 만든 이름표.
   //   조건이 바뀌면(검색 · [초기화] · 뒤로 가기) 이름표가 달라져 React 가 검색줄을 새로 그림 → 칸이 주소의 조건과 같아짐
@@ -116,6 +109,7 @@ export function AdminMemberSearchBar({ values }: AdminMemberSearchBarProps) {
       aria-label="회원 검색"
       className="flex flex-wrap items-end gap-4 rounded-xl border border-border bg-surface p-5"
     >
+      {values.size !== 20 && <input type="hidden" name="size" value={values.size} />}
       {/* 검색어 칸: 남는 너비를 가장 많이, 최소 240px. name="keyword" ★ 변경 */}
       <div className="flex min-w-60 flex-1 flex-col gap-2">
         <label htmlFor="admin-member-keyword" className="text-label-13 text-muted">
@@ -127,7 +121,7 @@ export function AdminMemberSearchBar({ values }: AdminMemberSearchBarProps) {
           type="search"
           defaultValue={values.keyword}
           maxLength={100}
-          placeholder="이메일 / 이름"
+          placeholder="이메일"
           className="h-12 rounded-md border border-border bg-white px-3 text-sm text-ink outline-none focus:border-primary"
         />
       </div>
