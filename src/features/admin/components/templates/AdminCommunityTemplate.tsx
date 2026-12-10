@@ -44,7 +44,15 @@
 "use client";
 
 // 기억 상자
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import {
+  archiveCommunityCategoryAction,
+  createCommunityCategoryAction,
+  renameCommunityCategoryAction,
+  restoreCommunityCategoryAction,
+  saveCommunityCategoryOrderAction,
+} from "@/features/admin/actions/admin-community-actions";
 // 카테고리 이름 최대 글자 수 (값)
 import { ADMIN_CATEGORY_NAME_MAX_LENGTH } from "@/features/admin/types/admin-community";
 // 카테고리 하나의 모양 (모양만 쓰므로 import type)
@@ -57,6 +65,7 @@ import { AdminCategoryCreatePanel } from "@/features/admin/components/organisms/
 // 받는 값: categories = 처음 카테고리 목록
 type AdminCommunityTemplateProps = Readonly<{
   categories: AdminBoardCategory[];
+  apiConnected: boolean;
 }>;
 
 // 안내 글 하나: kind = error(빨강) / info(보통)
@@ -102,8 +111,10 @@ function validateName(
 }
 
 // 이름 붙여 내보내기
-export function AdminCommunityTemplate({ categories }: AdminCommunityTemplateProps) {
+export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommunityTemplateProps) {
   // ① 카테고리 목록 (처음 값 = 받은 목록)
+  const router = useRouter();
+  const [, startTransition] = useTransition();
   const [categoryList, setCategoryList] = useState<AdminBoardCategory[]>(categories);
   // ② 마지막으로 저장한 운영 중 순서 (id 목록). 처음 = 받은 순서
   const [savedOrder, setSavedOrder] = useState<string[]>(() =>
@@ -116,6 +127,7 @@ export function AdminCommunityTemplate({ categories }: AdminCommunityTemplatePro
   const [createMessage, setCreateMessage] = useState<CategoryMessage | null>(null);
   // ⑤ 추가에 성공할 때마다 1씩 올려 추가 칸을 비움
   const [formKey, setFormKey] = useState(0);
+
 
   // 지금 운영 중 목록(순서대로)과 보관 목록
   const activeCategories = activeInOrder(categoryList);
@@ -145,12 +157,27 @@ export function AdminCommunityTemplate({ categories }: AdminCommunityTemplatePro
 
   // [순서 저장]: 지금 순서를 저장한 순서로 기억 (서버로는 안 보냄)
   function handleSaveOrder() {
-    setSavedOrder(activeCategories.map((item) => item.id));
-    setListMessage({
-      kind: "info",
-      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "지금은 화면 안에서만 바뀌고 서버에는 저장되지 않습니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
-      // ★ 변경 (2026-12-08 — PR #64 리뷰 반영): 저장 API 연결 전이라 실제 서비스에 반영되지 않는다는 사실을 함께 안내 (미현 님 리뷰: 운영자가 실제로 반영됐다고 오해할 수 있음)
-      text: "순서를 바꿨습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.",
+    if (!apiConnected) {
+      setSavedOrder(activeCategories.map((item) => item.id));
+      setListMessage({
+        kind: "info",
+        text: "순서를 바꿨습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.",
+      });
+      return;
+    }
+    const updates = activeCategories.map((item, index) => ({
+      categoryUuid: item.id,
+      sortOrder: index + 1,
+    }));
+    startTransition(async () => {
+      const result = await saveCommunityCategoryOrderAction(updates);
+      if (!result.ok) {
+        setListMessage({ kind: "error", text: result.message });
+        return;
+      }
+      setSavedOrder(activeCategories.map((item) => item.id));
+      setListMessage({ kind: "info", text: "순서를 저장했습니다." });
+      router.refresh();
     });
   }
 
@@ -170,14 +197,24 @@ export function AdminCommunityTemplate({ categories }: AdminCommunityTemplatePro
       return;
     }
     // 그 줄의 이름만 바꾼 새 목록, 입력칸 닫기
-    setCategoryList((list) => list.map((item) => (item.id === id ? { ...item, name } : item)));
-    setEditingId(null);
-    setListMessage({
-      kind: "info",
-      // 조사는 이름 끝 글자에 따라 달라서 "(으)로" 로 씀
-      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "지금은 화면 안에서만 바뀝니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
-      // ★ 변경 (2026-12-08 — PR #64 리뷰 반영): 저장 API 연결 전이라 실제 서비스에 반영되지 않는다는 사실을 함께 안내 (미현 님 리뷰: 운영자가 실제로 반영됐다고 오해할 수 있음)
-      text: `이름을 "${name}"(으)로 바꿨습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.`,
+    if (!apiConnected) {
+      setCategoryList((list) => list.map((item) => (item.id === id ? { ...item, name } : item)));
+      setEditingId(null);
+      setListMessage({
+        kind: "info",
+        text: `이름을 "${name}"(으)로 바꿨습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.`,
+      });
+      return;
+    }
+    startTransition(async () => {
+      const result = await renameCommunityCategoryAction(id, name);
+      if (!result.ok) {
+        setListMessage({ kind: "error", text: result.message });
+        return;
+      }
+      setEditingId(null);
+      setListMessage({ kind: "info", text: `이름을 "${name}"(으)로 저장했습니다.` });
+      router.refresh();
     });
   }
 
@@ -195,12 +232,21 @@ export function AdminCommunityTemplate({ categories }: AdminCommunityTemplatePro
     setSavedOrder((order) => order.filter((savedId) => savedId !== id));
     // 보관한 줄을 고치던 중이었으면 입력칸 닫기
     if (editingId === id) setEditingId(null);
-    setListMessage({
-      kind: "info",
-      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "(화면 안에서만)" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
-      // ★ 변경 (2026-12-08 — PR #64 리뷰 반영): 저장 API 연결 전이라 실제 서비스에 반영되지 않는다는 사실을 함께 안내 (미현 님 리뷰: 운영자가 실제로 반영됐다고 오해할 수 있음)
-      // (원래: 보관했습니다. 사용자 화면에서 숨겨지고 기존 글은 남습니다. — 실제로는 숨겨지지 않아 미현 님 문장 그대로 씀)
-      text: "현재 화면에서만 보관 처리됐으며 실제 서비스에는 반영되지 않습니다.",
+    if (!apiConnected) {
+      setListMessage({
+        kind: "info",
+        text: "현재 화면에서만 보관 처리됐으며 실제 서비스에는 반영되지 않습니다.",
+      });
+      return;
+    }
+    startTransition(async () => {
+      const result = await archiveCommunityCategoryAction(id);
+      if (!result.ok) {
+        setListMessage({ kind: "error", text: result.message });
+        return;
+      }
+      setListMessage({ kind: "info", text: "보관했습니다." });
+      router.refresh();
     });
   }
 
@@ -214,11 +260,21 @@ export function AdminCommunityTemplate({ categories }: AdminCommunityTemplatePro
       ),
     );
     setSavedOrder((order) => [...order, id]);
-    setListMessage({
-      kind: "info",
-      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "(화면 안에서만)" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
-      // ★ 변경 (2026-12-08 — PR #64 리뷰 반영): 저장 API 연결 전이라 실제 서비스에 반영되지 않는다는 사실을 함께 안내 (미현 님 리뷰: 운영자가 실제로 반영됐다고 오해할 수 있음)
-      text: "운영 중 목록 맨 아래로 복원했습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.",
+    if (!apiConnected) {
+      setListMessage({
+        kind: "info",
+        text: "운영 중 목록 맨 아래로 복원했습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.",
+      });
+      return;
+    }
+    startTransition(async () => {
+      const result = await restoreCommunityCategoryAction(id);
+      if (!result.ok) {
+        setListMessage({ kind: "error", text: result.message });
+        return;
+      }
+      setListMessage({ kind: "info", text: "운영 중 목록 맨 아래로 복원했습니다." });
+      router.refresh();
     });
   }
 
@@ -242,12 +298,22 @@ export function AdminCommunityTemplate({ categories }: AdminCommunityTemplatePro
     setSavedOrder((order) => [...order, next.id]);
     // 추가 칸 비우기
     setFormKey((key) => key + 1);
-    setCreateMessage({
-      kind: "info",
-      // 조사는 이름 끝 글자에 따라 달라서 "을(를)" 로 씀
-      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "아직 서버에는 저장되지 않습니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
-      // ★ 변경 (2026-12-08 — PR #64 리뷰 반영): 저장 API 연결 전이라 실제 서비스에 반영되지 않는다는 사실을 함께 안내 (미현 님 리뷰: 운영자가 실제로 반영됐다고 오해할 수 있음)
-      text: `"${name}"을(를) 목록 맨 아래에 추가했습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.`,
+    if (!apiConnected) {
+      setCreateMessage({
+        kind: "info",
+        text: `"${name}"을(를) 목록 맨 아래에 추가했습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.`,
+      });
+      return;
+    }
+    startTransition(async () => {
+      const result = await createCommunityCategoryAction(name, activeCategories.length + 1);
+      if (!result.ok) {
+        setCreateMessage({ kind: "error", text: result.message });
+        return;
+      }
+      setFormKey((key) => key + 1);
+      setCreateMessage({ kind: "info", text: `"${name}"을(를) 추가했습니다.` });
+      router.refresh();
     });
   }
 

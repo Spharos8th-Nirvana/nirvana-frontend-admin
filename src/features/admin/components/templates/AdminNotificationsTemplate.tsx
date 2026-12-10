@@ -50,9 +50,9 @@
 "use client";
 
 // 기억 상자
-import { useState } from "react";
-// ★ 변경 (2026-12-04): 주소를 바꾸는 길잡이 — Next.js 16 은 next/navigation 의 useRouter (router.push)
 import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { toggleNotificationTemplateActiveAction } from "@/features/admin/actions/admin-notification-actions";
 // 발송 내역 표, 템플릿 표 (organisms)
 import { AdminNotificationDeliveryTable } from "@/features/admin/components/organisms/AdminNotificationDeliveryTable";
 import { AdminNotificationTemplateTable } from "@/features/admin/components/organisms/AdminNotificationTemplateTable";
@@ -81,6 +81,7 @@ type AdminNotificationsTemplateProps = Readonly<{
   deliveries: AdminNotificationDelivery[];
   // ★ 변경 (2026-12-04): 주소에서 읽은 템플릿 검색 조건 (page.tsx 가 잘못된 값은 버리고 정리해서 줌)
   templateSearch: AdminNotificationTemplateSearch;
+  apiConnected: boolean;
 }>;
 
 // 탭 두 가지: 알림 템플릿 / 발송 내역
@@ -111,13 +112,16 @@ export function AdminNotificationsTemplate({
   templates,
   deliveries,
   templateSearch,
+  apiConnected,
 }: AdminNotificationsTemplateProps) {
   // ★ 변경 (2026-12-04): 주소를 바꾸는 길잡이 (템플릿 [검색] 에서 router.push 로 새 주소로 이동)
   const router = useRouter();
+  const [, startTransition] = useTransition();
   // ① 지금 탭 (처음 = 알림 템플릿)
   const [tab, setTab] = useState<Tab>("templates");
   // ② 템플릿 목록 (사용 여부를 바꾸면 새 목록으로)
   const [templateList, setTemplateList] = useState(templates);
+
   // ★ 변경 (2026-12-04): ③ 템플릿 검색칸에 적는 중인 값.
   //   [검색]으로 확정한 값(예전 templateQuery 기억 상자)은 지웠습니다 — 이제 확정한 값 = 주소의 조건(templateSearch)
   //   처음에는 주소의 조건을 그대로 검색칸에 채움 → 새로고침하거나 같은 주소를 다시 열어도 검색칸이 돌아옴
@@ -147,9 +151,21 @@ export function AdminNotificationsTemplate({
 
   // [사용 중지]/[사용]: 그 줄만 active 를 뒤집은 새 목록으로 (화면 안에서만)
   function handleToggleActive(target: AdminNotificationTemplate) {
-    setTemplateList((current) =>
-      current.map((item) => (item.id === target.id ? { ...item, active: !item.active } : item)),
-    );
+    const nextActive = !target.active;
+    if (!apiConnected) {
+      setTemplateList((current) =>
+        current.map((item) => (item.id === target.id ? { ...item, active: nextActive } : item)),
+      );
+      return;
+    }
+    startTransition(async () => {
+      const result = await toggleNotificationTemplateActiveAction(target.id, nextActive);
+      if (!result.ok) return;
+      setTemplateList((current) =>
+        current.map((item) => (item.id === target.id ? { ...item, active: nextActive } : item)),
+      );
+      router.refresh();
+    });
   }
 
   // 표에 보일 템플릿: 확정한 검색 조건에 맞는 것만 (조건이 빈 값이면 그 조건은 건너뜀)

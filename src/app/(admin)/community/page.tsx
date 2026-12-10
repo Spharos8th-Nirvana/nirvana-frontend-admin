@@ -90,7 +90,11 @@ export default async function AdminCommunityPage() {
       ) : null}
 
       {/* 운영 중 표 + 보관 표 + 추가 칸 */}
-      <AdminCommunityTemplate categories={categories} />
+      <AdminCommunityTemplate
+        key={categories.map((item) => `${item.id}:${item.sortOrder}:${item.active}:${item.name}`).join("|")}
+        categories={categories}
+        apiConnected={result.kind === "ok"}
+      />
 
       {/* 규칙 안내 (관리자용) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">

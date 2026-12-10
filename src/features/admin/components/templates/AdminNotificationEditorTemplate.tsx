@@ -39,7 +39,12 @@
 // 화면 이동 링크 — [취소]
 import Link from "next/link";
 // 기억 상자, form 제출 이벤트 모양
-import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition, type FormEvent } from "react";
+import {
+  createNotificationTemplateAction,
+  updateNotificationTemplateAction,
+} from "@/features/admin/actions/admin-notification-actions";
 // 입력칸 묶음
 import { AdminNotificationEditorFields } from "@/features/admin/components/organisms/AdminNotificationEditorFields";
 // 채널 이름표(값)와 입력값·템플릿 모양(type)
@@ -56,6 +61,7 @@ import { useUnsavedChangesWarning } from "@/features/admin/utils/use-unsaved-cha
 type AdminNotificationEditorTemplateProps = Readonly<{
   listHref: string;
   template?: AdminNotificationTemplate;
+  apiConnected: boolean;
 }>;
 
 // 안내 글: error(빨강, 빈 칸) / info(보통, 저장 안 됨 안내)
@@ -86,6 +92,7 @@ function createInitialValues(template?: AdminNotificationTemplate): AdminNotific
 export function AdminNotificationEditorTemplate({
   listHref,
   template,
+  apiConnected,
 }: AdminNotificationEditorTemplateProps) {
   // 입력값 상자. useState(함수): 처음 한 번만 createInitialValues 를 실행
   const [values, setValues] = useState(() => createInitialValues(template));
@@ -98,6 +105,8 @@ export function AdminNotificationEditorTemplate({
   // 미리보기 카드가 열려 있는지 / 안내 글 (없으면 null)
   const [previewOpen, setPreviewOpen] = useState(false);
   const [message, setMessage] = useState<EditorMessage | null>(null);
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
 
   // 칸이 바뀌면: 바뀐 칸만 덮어쓴 새 상자로
   function handleChange(patch: Partial<AdminNotificationFormValues>) {
@@ -116,12 +125,35 @@ export function AdminNotificationEditorTemplate({
       setMessage({ kind: "error", text: "알림 유형, 발송 채널, 제목, 내용을 모두 입력해 주세요." });
       return;
     }
-    // 모두 채웠음: 저장은 아직 없다고 알림
-    setMessage({
-      kind: "info",
-      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "아직 저장되지 않습니다. 서버 저장은 API 가 정해진 뒤에 연결합니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
-      // ★ 변경 (2026-12-08 — PR #64 리뷰 반영): 저장 API 연결 전이라 실제 서비스에 반영되지 않는다는 사실을 함께 안내 (미현 님 리뷰: 운영자가 실제로 반영됐다고 오해할 수 있음)
-      text: "입력을 확인했습니다. 실제 서비스에는 아직 반영되지 않습니다.",
+    if (!apiConnected) {
+      setMessage({
+        kind: "info",
+        text: "입력을 확인했습니다. 실제 서비스에는 아직 반영되지 않습니다.",
+      });
+      return;
+    }
+    const payload = {
+      typeCode: values.typeCode.trim(),
+      channel: values.channel,
+      title: values.title.trim(),
+      content: values.content.trim(),
+      active: values.active,
+    };
+    startTransition(async () => {
+      const result =
+        template === undefined
+          ? await createNotificationTemplateAction(payload)
+          : await updateNotificationTemplateAction(template.id, payload);
+      if (!result.ok) {
+        setMessage({ kind: "error", text: result.message });
+        return;
+      }
+      if (template === undefined && result.data) {
+        router.push(`/notifications/${result.data.id}/edit`);
+        return;
+      }
+      setMessage({ kind: "info", text: "저장했습니다." });
+      router.refresh();
     });
   }
 
@@ -186,7 +218,8 @@ export function AdminNotificationEditorTemplate({
         {/* [저장]: form 제출 */}
         <button
           type="submit"
-          className="rounded-md bg-primary px-4 py-2 text-label-14 font-bold text-white hover:bg-primary-hover"
+          className="rounded-md bg-primary px-4 py-2 text-label-14 font-bold text-white hover:bg-primary-hover disabled:opacity-40"
+          disabled={isPending}
         >
           저장
         </button>
