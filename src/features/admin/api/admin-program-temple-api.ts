@@ -1,0 +1,237 @@
+/**
+ * program-temple-service 관리자 목록 API (서버 전용) — API 연결 2단계
+ *
+ * GET /api/v1/admin/temples/approval-requests
+ * GET /api/v1/admin/temples
+ * GET /api/v1/admin/programs
+ */
+import "server-only";
+
+import type {
+  AdminApiFailureType,
+  AdminOperatorApplication,
+} from "../types/admin-operator-application";
+import type {
+  AdminProgram,
+  AdminProgramCategory,
+  AdminProgramStatus,
+} from "../types/admin-program";
+// ★ 변경 (2026-12-10 — PR #75 리뷰): 지역 이름 목록(adminTempleRegions)을 값으로도 가져옴 → 이름이 오면 이 목록으로 확인
+import {
+  adminTempleRegions,
+  type AdminTemple,
+  type AdminTempleRegion,
+  type AdminTempleStatus,
+} from "../types/admin-temple";
+import { adminApiGet, type AdminApiResult } from "./admin-api";
+
+const LIST_QUERY = "page=0&size=100";
+
+type PageBody = {
+  content?: unknown;
+};
+
+function parsePageContent(data: unknown): unknown[] | null {
+  if (!data || typeof data !== "object") return null;
+  const content = (data as PageBody).content;
+  if (!Array.isArray(content)) return null;
+  return content;
+}
+
+function formatDateOnly(value: unknown): string | null {
+  if (typeof value !== "string" || !value) return null;
+  const datePart = value.slice(0, 10);
+  const [y, m, d] = datePart.split("-");
+  if (!y || !m || !d) return null;
+  return `${y}.${m}.${d}`;
+}
+
+function isApprovalStatus(value: unknown): value is AdminOperatorApplication["status"] {
+  return value === "PENDING" || value === "APPROVED" || value === "REJECTED";
+}
+
+function isRegistrationType(value: unknown): value is AdminOperatorApplication["registrationType"] {
+  return value === "BUSINESS" || value === "UNIQUE_NUMBER";
+}
+
+function isApiFailureType(value: unknown): value is AdminApiFailureType {
+  return value === "API_ERROR" || value === "UNSUPPORTED";
+}
+
+function toApprovalApplication(item: unknown): AdminOperatorApplication | null {
+  if (!item || typeof item !== "object") return null;
+  const row = item as Record<string, unknown>;
+  const id = row.approvalRequestUuid;
+  const operatorUuid = row.operatorUuid;
+  const registrationType = row.registrationType;
+  const registrationNumber = row.registrationNumber;
+  const businessName = row.businessName;
+  const representativeName = row.representativeName;
+  const openingDate = formatDateOnly(row.openingDate);
+  const status = row.status;
+  const createdAt = formatDateOnly(row.createdAt);
+  if (
+    typeof id !== "string" ||
+    !id ||
+    typeof operatorUuid !== "string" ||
+    !operatorUuid ||
+    !isRegistrationType(registrationType) ||
+    typeof registrationNumber !== "string" ||
+    typeof businessName !== "string" ||
+    typeof representativeName !== "string" ||
+    !openingDate ||
+    !isApprovalStatus(status) ||
+    !createdAt
+  ) {
+    return null;
+  }
+  const apiFailureType = isApiFailureType(row.apiFailureType) ? row.apiFailureType : "API_ERROR";
+  const reviewedAt = formatDateOnly(row.reviewedAt) ?? undefined;
+  const rejectReason = typeof row.rejectReason === "string" ? row.rejectReason : undefined;
+  return {
+    id,
+    operatorLoginId: operatorUuid,
+    registrationType,
+    registrationNumber,
+    businessName,
+    representativeName,
+    openingDate,
+    apiFailureType,
+    status,
+    createdAt,
+    ...(reviewedAt ? { reviewedAt } : {}),
+    ...(rejectReason ? { rejectReason } : {}),
+  };
+}
+
+function isTempleStatus(value: unknown): value is AdminTempleStatus {
+  return value === "PREPARING" || value === "ACTIVE" || value === "INACTIVE" || value === "CLOSED";
+}
+
+// ★ 변경 (2026-12-10 — PR #75 리뷰): 서버는 지역을 시·도 코드("11", "41" …)로 보냄
+//   (program-temple 의 Temple.region = regions.code, 실서버 GET /api/v1/regions 와 같은 17개)
+//   예전에는 "서울" 같은 이름만 받아서, 실제 서버 응답이면 사찰 목록 전체가 실패로 보였음
+//   → 코드를 화면용 이름으로 바꾸는 표. 화면 · 검색 · 타입은 지금처럼 이름을 씀
+const TEMPLE_REGION_BY_CODE: Readonly<Record<string, AdminTempleRegion>> = {
+  "11": "서울",
+  "26": "부산",
+  "27": "대구",
+  "28": "인천",
+  "29": "광주",
+  "30": "대전",
+  "31": "울산",
+  "36": "세종",
+  "41": "경기",
+  "43": "충북",
+  "44": "충남",
+  "46": "전남",
+  "47": "경북",
+  "48": "경남",
+  "50": "제주",
+  "51": "강원",
+  "52": "전북",
+};
+
+// ★ 변경 (2026-12-10 — PR #75 리뷰): 예전 isTempleRegion(이름만 통과) → 코드 · 이름 둘 다 받아 이름으로 돌려줌
+//   - 코드("41")  → 표에서 찾은 이름("경기")
+//   - 이름("경기") → 그대로 (검사용 가짜 서버 4010 이 이름으로 보냄)
+//   - 그 밖의 값  → null (지금처럼 목록을 실패로 처리. 그 줄만 건너뛰는 것은 따로 진행)
+function toTempleRegion(value: unknown): AdminTempleRegion | null {
+  if (typeof value !== "string") return null;
+  const byCode = TEMPLE_REGION_BY_CODE[value];
+  if (byCode) return byCode;
+  return adminTempleRegions.find((name) => name === value) ?? null;
+}
+
+function toTemple(item: unknown): AdminTemple | null {
+  if (!item || typeof item !== "object") return null;
+  const row = item as Record<string, unknown>;
+  const id = row.templeUuid;
+  const name = row.name;
+  // ★ 변경 (2026-12-10 — PR #75 리뷰): 서버 값(코드 또는 이름)을 화면용 이름으로 바꿔서 씀
+  const region = toTempleRegion(row.region);
+  const status = row.status;
+  if (
+    typeof id !== "string" ||
+    !id ||
+    typeof name !== "string" ||
+    !region ||
+    !isTempleStatus(status)
+  ) {
+    return null;
+  }
+  return {
+    id,
+    name,
+    region,
+    ownerLoginId: "—",
+    programCount: 0,
+    status,
+    statusChanging: false,
+    createdAt: "—",
+  };
+}
+
+function isProgramCategory(value: unknown): value is AdminProgramCategory {
+  return value === "OVERNIGHT" || value === "DAY" || value === "EXPERIENCE" || value === "REST";
+}
+
+function isProgramStatus(value: unknown): value is AdminProgramStatus {
+  return value === "ACTIVE" || value === "SUSPENDED";
+}
+
+function toProgram(item: unknown): AdminProgram | null {
+  if (!item || typeof item !== "object") return null;
+  const row = item as Record<string, unknown>;
+  const id = row.programUuid;
+  const name = row.name;
+  const category = row.category;
+  const status = row.status;
+  const templeUuid = row.templeUuid;
+  if (
+    typeof id !== "string" ||
+    !id ||
+    typeof name !== "string" ||
+    !isProgramCategory(category) ||
+    !isProgramStatus(status)
+  ) {
+    return null;
+  }
+  const templeLabel = typeof templeUuid === "string" && templeUuid ? templeUuid.slice(0, 8) : "—";
+  return {
+    id,
+    name,
+    templeName: templeLabel,
+    category,
+    status,
+    adminSuspended: false,
+    schedules: [],
+  };
+}
+
+async function getPagedList<T>(
+  path: string,
+  mapRow: (item: unknown) => T | null,
+): Promise<AdminApiResult<T[]>> {
+  const result = await adminApiGet(`${path}?${LIST_QUERY}`);
+  if (result.kind !== "ok") return result;
+  const content = parsePageContent(result.data);
+  if (!content) return { kind: "unavailable" };
+  const rows = content.map(mapRow);
+  if (rows.some((row) => row === null)) return { kind: "unavailable" };
+  return { kind: "ok", data: rows as T[] };
+}
+
+export function getAdminTempleApprovalRequests(): Promise<
+  AdminApiResult<AdminOperatorApplication[]>
+> {
+  return getPagedList("/api/v1/admin/temples/approval-requests", toApprovalApplication);
+}
+
+export function getAdminTemples(): Promise<AdminApiResult<AdminTemple[]>> {
+  return getPagedList("/api/v1/admin/temples", toTemple);
+}
+
+export function getAdminPrograms(): Promise<AdminApiResult<AdminProgram[]>> {
+  return getPagedList("/api/v1/admin/programs", toProgram);
+}

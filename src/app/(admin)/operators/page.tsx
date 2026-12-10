@@ -56,6 +56,9 @@ import { AdminOperatorTabs } from "@/features/admin/components/molecules/AdminOp
 import { AdminOperatorApplicationSearchBar } from "@/features/admin/components/molecules/AdminOperatorApplicationSearchBar";
 // 신청 표 + 입점 신청 검토 칸 묶음 (templates — 파일 7, 유일한 Client Component)
 import { AdminOperatorsTemplate } from "@/features/admin/components/templates/AdminOperatorsTemplate";
+// ★ 변경 (API 2단계): 입점 신청 목록 API, 실패 시 임시 6건
+import { adminApiFallbackNotice } from "@/features/admin/api/admin-api-notice";
+import { getAdminTempleApprovalRequests } from "@/features/admin/api/admin-program-temple-api";
 // 임시 입점 신청 데이터 6건 (파일 2)
 import { adminOperatorApplications } from "@/features/admin/data/admin-operator-applications";
 // ★ 변경: 주소의 검색 조건 정리 + 목록 거르기 도우미
@@ -80,8 +83,11 @@ export const metadata: Metadata = {
 export default async function AdminOperatorsPage({ searchParams }: PageProps) {
   // ★ 변경: 주소의 검색 조건 → 정리된 조건 (모르는 값은 "전체")
   const search = parseApplicationSearch(await searchParams);
+  const listResult = await getAdminTempleApprovalRequests();
+  const applications = listResult.kind === "ok" ? listResult.data : adminOperatorApplications;
+  const fallbackNotice = adminApiFallbackNotice(listResult, "운영자 입점 신청");
   // ★ 변경: 조건에 맞는 것만 (조건이 없으면 전체 그대로)
-  const rows = filterApplications(adminOperatorApplications, search);
+  const rows = filterApplications(applications, search);
 
   return (
     // main: 본문 영역. p-8: 안쪽 여백 32px (대시보드·회원 관리와 같음)
@@ -93,6 +99,12 @@ export default async function AdminOperatorsPage({ searchParams }: PageProps) {
       {/* ★ 변경 (Issue #37): 탭 줄이 진짜 링크가 되어, "지금 탭"을 페이지가 알려 줍니다 */}
       {/* current="applications": 이 페이지는 [운영자 신청] 탭 → 진한 글자 + 밑줄. [등록 사찰]을 누르면 /operators/temples 로 이동 */}
       <AdminOperatorTabs current="applications" />
+
+      {fallbackNotice ? (
+        <p role="status" className="text-label-13 text-muted">
+          {fallbackNotice}
+        </p>
+      ) : null}
 
       {/* 검색줄 (★ 변경 2026-12-03: 실제로 거름) */}
       <AdminOperatorApplicationSearchBar values={search} />
