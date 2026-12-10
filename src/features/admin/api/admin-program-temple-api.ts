@@ -73,7 +73,7 @@ function toApprovalApplication(item: unknown): AdminOperatorApplication | null {
   const representativeName = row.representativeName;
   const openingDate = formatDateOnly(row.openingDate);
   const status = row.status;
-  const createdAt = formatDateOnly(row.createdAt);
+  const createdAt = formatSeoulDateTime(row.createdAt)?.slice(0, 10);
   if (
     typeof id !== "string" ||
     !id ||
@@ -90,7 +90,7 @@ function toApprovalApplication(item: unknown): AdminOperatorApplication | null {
     return null;
   }
   const apiFailureType = isApiFailureType(row.apiFailureType) ? row.apiFailureType : "API_ERROR";
-  const reviewedAt = formatDateOnly(row.reviewedAt) ?? undefined;
+  const reviewedAt = formatSeoulDateTime(row.reviewedAt)?.slice(0, 10);
   const rejectReason = typeof row.rejectReason === "string" ? row.rejectReason : undefined;
   return {
     id,
