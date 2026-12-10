@@ -42,13 +42,15 @@ import type { AdminMember, AdminMemberStatus } from "@/features/admin/types/admi
 export const adminMemberJoinMethods = ["GENERAL", "KAKAO", "NAVER", "GOOGLE"] as const;
 export type AdminMemberJoinMethod = (typeof adminMemberJoinMethods)[number];
 
-// 계정 상태 코드 5가지 (DDL userAccounts.status 순서)
+// 계정 상태 코드 6가지 (DDL userAccounts.status 순서)
+// ★ 변경 (2026-12-10): PENDING_REGISTRATION 추가 — 주소에 ?status=PENDING_REGISTRATION 이 와도 버리지 않게
 const memberStatuses: AdminMemberStatus[] = [
   "ACTIVE",
   "INACTIVE",
   "SUSPENDED",
   "WITHDRAWN_PENDING",
   "WITHDRAWN",
+  "PENDING_REGISTRATION",
 ];
 
 // 회원 유형 2가지 (임시 — DDL 에 없음)
