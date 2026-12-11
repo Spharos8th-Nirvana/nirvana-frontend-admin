@@ -19,14 +19,17 @@ export type AdminApiResult<T> =
   // ★ 변경 (PR #65 리뷰 반영): 서버가 403(관리자 권한 부족)으로 거절함 — 백엔드가 401 과 구분하므로 화면도 따로 안내
   | { kind: "forbidden" }
   // 주소 설정 없음, 서버 오류, 응답 모양이 다름
-  | { kind: "unavailable" };
+  // ★ 변경 (2026-12-11, #89): + httpStatus — 서버가 준 HTTP 상태 번호 (404 항목 없음 · 409 상태 충돌 · 400 입력 오류 등)
+  //   서버 응답이 없을 때(주소 설정 없음 · 연결 실패 · 응답 모양이 다름)는 비어 있음. 선택 칸이라 기존 코드는 그대로 동작
+  | { kind: "unavailable"; httpStatus?: number };
 
 type JsonEnvelope = { success?: unknown; data?: unknown };
 
 async function parseEnvelope(response: Response): Promise<AdminApiResult<unknown>> {
   if (response.status === 401) return { kind: "unauthorized" };
   if (response.status === 403) return { kind: "forbidden" };
-  if (!response.ok) return { kind: "unavailable" };
+  // ★ 변경 (#89): 실패 이유를 화면에서 나눌 수 있게 상태 번호를 함께 돌려줌
+  if (!response.ok) return { kind: "unavailable", httpStatus: response.status };
 
   if (response.status === 204) return { kind: "ok", data: null };
 
