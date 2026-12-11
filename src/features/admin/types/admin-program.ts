@@ -8,7 +8,7 @@
  * - 사찰 체험 프로그램 한 개가 관리자 목록에서 어떤 정보를 갖는지, 그리고 그 프로그램의 회차(날짜별 일정) 한 개가
  *   어떤 정보를 갖는지 "모양(타입)"만 정해 두는 파일입니다. (붕어빵 틀)
  * - 화면 코드는 없습니다. 실제 값은 data/admin-programs.ts(임시 데이터)에 넣습니다.
- * - 화면에 보일 한글 글자(예: OVERNIGHT → "숙박형")를 정한 "이름표 목록"도 함께 둡니다.
+ * - 화면에 보일 프로그램 체험 유형의 한글 이름표도 함께 둡니다.
  *   (값은 DDL 영어 코드로 저장하고, 화면에 보일 때만 한글로 바꾸는 방식 — #20·#37 과 같음)
  *
  * [값의 출처 — 기준: DDL로 데이터, Figma로 배치 (03_AI_RULES.md 8-7)]
@@ -42,12 +42,6 @@
  * - 해당 없음. 화면을 그리는 부품이 아니라 "모양"과 "글자 목록"만 있는 파일입니다.
  * ─────────────────────────────────────────────────────────────
  */
-
-/**
- * 프로그램 카테고리. DDL programs.category 의 값 4가지 (DDL 설명: 숙박형/당일형/체험형/휴식형)
- */
-// | 는 "또는"이라는 뜻입니다. 이 4가지 말고 다른 글자를 넣으면 TypeScript가 오류로 알려 줍니다.
-export type AdminProgramCategory = "OVERNIGHT" | "DAY" | "EXPERIENCE" | "REST";
 
 /**
  * 운영자 판매 상태. DDL programs.status 의 값 2가지 (기본값 SUSPENDED — 새 프로그램은 중지로 시작)
@@ -117,19 +111,39 @@ export type AdminProgram = {
 };
 
 /**
- * 카테고리 → 화면 글자 (Figma 배지 글자 = DDL 설명 글자)
- * Record<A, B> = "A의 값 하나하나마다 B 하나씩 짝지은 목록". 하나라도 빠뜨리면 TypeScript가 알려 줍니다.
+ * ★ 변경 (2026-12-11, #91): 프로그램 카테고리를 서버 새 값 5개로 바꿈
+ *   예전: OVERNIGHT(숙박형) · DAY(당일형) · EXPERIENCE(체험형) · REST(휴식형) 4개
+ *   지금: Swagger ProgramSummaryResponse.category 와 같은 5개 → 화면 한글 이름표
+ * as const = 글자를 고정 값으로 둠 → 아래 AdminProgramCategory 가 이 5개 키에서 자동으로 만들어짐
  */
-export const adminProgramCategoryLabels: Record<AdminProgramCategory, string> = {
-  // 1박 이상 머무는 템플스테이
-  OVERNIGHT: "숙박형",
-  // 하루 안에 끝나는 프로그램
-  DAY: "당일형",
-  // 체험 위주 프로그램 (예: 사찰 음식, 연등 만들기)
-  EXPERIENCE: "체험형",
-  // 쉬는 데 초점을 둔 프로그램
-  REST: "휴식형",
-};
+export const adminProgramCategoryLabels = {
+  TEMPLE_STAY: "템플스테이",
+  TEMPLE_FOOD: "사찰음식",
+  MINDFULNESS: "마음챙김",
+  SEON_MUDO: "선무도",
+  OTHER: "그 밖의 수행",
+} as const;
+
+// 카테고리 값 = 위 이름표의 키 5개 중 하나 (다른 글자를 넣으면 TypeScript 가 알려 줌)
+export type AdminProgramCategory = keyof typeof adminProgramCategoryLabels;
+
+// ★ 변경 (#91): 옛 값 → 새 값. 백엔드 이전 규칙(docs/sql/261210_program_category_5types.sql)과 같음
+//   예전 검색 주소(?category=OVERNIGHT)나 아직 옛 값으로 오는 응답도 새 값으로 바꿔 읽음
+const legacyProgramCategories = new Map<string, AdminProgramCategory>([
+  ["OVERNIGHT", "TEMPLE_STAY"],
+  ["DAY", "TEMPLE_STAY"],
+  ["EXPERIENCE", "OTHER"],
+  ["REST", "MINDFULNESS"],
+]);
+
+// ★ 변경 (#91): 서버 응답 · 주소의 카테고리 글자를 읽음 — 새 값은 그대로, 옛 값은 바꿔서, 모르는 값은 undefined
+//   Object.hasOwn = 이름표에 "직접" 있는 키만 인정 (toString 같은 글자가 통과하지 않게)
+export function parseAdminProgramCategory(value: unknown): AdminProgramCategory | undefined {
+  if (typeof value !== "string") return undefined;
+  return Object.hasOwn(adminProgramCategoryLabels, value)
+    ? (value as AdminProgramCategory)
+    : legacyProgramCategories.get(value);
+}
 
 /** 운영자 판매 상태 → 화면 글자 (Figma 배지 글자 "활성", "중지") */
 export const adminProgramStatusLabels: Record<AdminProgramStatus, string> = {

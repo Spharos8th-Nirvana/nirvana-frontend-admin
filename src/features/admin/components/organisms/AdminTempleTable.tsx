@@ -79,7 +79,13 @@ const badgeNormalClassName = `${badgeBaseClassName} border border-border text-in
 const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60";
 // ★ 변경 (2026-12-03): [상세] 를 눌러도 아무 일이 없어 "누를 수 있는 것처럼" 보이던 문제 → 누를 수 없게(disabled) + 이유
-const DETAIL_NOT_READY = "관리자용 사찰 상세 화면은 아직 없어요 (Figma 에 없음, 팀 확인 필요)";
+// ★ 변경 (2026-12-08 — 화면 메모 정리 #60): 원래 "관리자용 사찰 상세 화면은 아직 없어요 (Figma 에 없음, 팀 확인 필요)"
+const DETAIL_NOT_READY = "사찰 상세 화면은 준비 중이에요.";
+
+const actionHeaderClassName =
+  "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+const actionCellClassName =
+  "sticky right-0 z-10 bg-surface px-3 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
 
 // 이름 붙여 내보내기: 페이지에서 import { AdminTempleTable } 로 가져다 씁니다.
 export function AdminTempleTable({ temples }: AdminTempleTableProps) {
@@ -96,6 +102,16 @@ export function AdminTempleTable({ temples }: AdminTempleTableProps) {
       </h2>
 
       {/* ── 표 ── */}
+      {/* ★ 변경 (2026-12-05, 새 Admin #42): [상세] 이유를 화면 읽기 프로그램에 — aria-description 은 button 에서 지원되지 않아(lint 경고) */}
+      {/* 버튼들이 aria-describedby 로 이 숨은 글자(sr-only)를 가리킴 */}
+      <span id="admin-temple-detail-note" className="sr-only">
+        {DETAIL_NOT_READY}
+      </span>
+
+      <p className="mb-2 text-label-12 text-muted md:hidden">
+        오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
+      </p>
+
       {/* overflow-x-auto: 화면이 좁아 표가 넘치면 표만 옆으로 스크롤 (페이지 전체가 밀리지 않게) */}
       <div className="overflow-x-auto">
         {/* table: 표, w-full: 카드 너비 꽉 채움, text-left: 글자 왼쪽 정렬 */}
@@ -109,7 +125,11 @@ export function AdminTempleTable({ temples }: AdminTempleTableProps) {
                 <th
                   key={title}
                   scope="col"
-                  className="px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  className={
+                    title === "관리"
+                      ? actionHeaderClassName
+                      : "px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  }
                 >
                   {title}
                 </th>
@@ -172,16 +192,16 @@ export function AdminTempleTable({ temples }: AdminTempleTableProps) {
                 </td>
                 {/* 등록일 (DDL createdAt) */}
                 <td className="px-3 py-3 whitespace-nowrap">{temple.createdAt}</td>
-                <td className="px-3 py-3">
+                <td className={actionCellClassName}>
                   {/* [상세] (모양만). 관리자용 사찰 상세 화면이 Figma 에 없어 이동할 곳이 아직 없음 */}
                   {/* type="button": 눌러도 화면이 새로고침되지 않는 보통 버튼 */}
                   {/* [상태 변경] 은 만들지 않음 — 위 설명 블록 참고 (DDL TEM-S-006) */}
-                  {/* ★ 변경: disabled + title + aria-description (이유) */}
+                  {/* ★ 변경: disabled + title(마우스를 올리면 이유) + aria-describedby(표 위 숨은 글자) — ★ 변경 (2026-12-05, 새 Admin #42) */}
                   <button
                     type="button"
                     disabled
                     title={DETAIL_NOT_READY}
-                    aria-description={DETAIL_NOT_READY}
+                    aria-describedby="admin-temple-detail-note"
                     className={smallButtonClassName}
                   >
                     상세

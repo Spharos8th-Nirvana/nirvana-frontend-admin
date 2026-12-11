@@ -9,6 +9,10 @@
  * - [미리보기] 는 아래 카드를 열고 닫습니다.
  * - [저장] 은 비어 있으면 빨간 안내, 다 채우면 "저장되지 않습니다" 안내만 합니다.
  * - [취소] 는 알림 관리 목록으로 갑니다.
+ *   ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): 전에는 늘 "/notifications"(전체 목록). 이제 페이지가 넘긴 listHref(검색 조건을 지닌 목록 주소)로 갑니다.
+ * - ★ 변경 (2026-12-05, 새 Admin #38): 입력이 처음 값과 달라졌으면, 탭 닫기 · 새로고침 · [취소] · 메뉴 이동 전에
+ *   "저장하지 않은 내용이 있어요" 확인을 받습니다 (utils/use-unsaved-changes-warning.ts). 서버 저장이 없어
+ *   [저장]을 눌러도 경고는 남습니다 — 저장 API 를 연결할 때 저장 성공 뒤 경고를 끄도록 바꿉니다
  * - 이 화면에서 'use client' 는 이 파일 하나뿐입니다.
  *
  * ★ 변경 (2026-12-01, Claude — #58 작은 수정): 설명 블록에 [작동 순서]·[연결점] 을 더하고 줄마다 주석을 채움. 코드는 그대로
@@ -18,6 +22,8 @@
  * 2) useState 로 입력값 상자(values)·미리보기 열림·안내 글을 기억합니다. 처음 값은 createInitialValues 가 만듭니다.
  * 3) 입력칸이 바뀌면 handleChange 가 바뀐 칸만 덮어쓴 새 상자로 바꿉니다.
  * 4) [저장] → handleSubmit 이 빈 칸을 검사해 안내 글을 정합니다 (저장은 안 함)
+ * ★ 변경 (2026-12-10 — PR #77 리뷰 3번): 수정 화면에서는 유형 · 채널 · 사용 칸을 잠그고(AdminNotificationEditorFields 의 lockFixedFields),
+ *   서버에는 제목 · 내용만 저장됩니다 (api 의 updateAdminNotificationTemplate). 사용 여부는 목록의 [사용/사용 중지] 로 바꿉니다.
  *
  * [연결점]
  * - 가져다 쓰는 것: Link, useState·FormEvent, AdminNotificationEditorFields (organisms), 이름표·모양 (types/admin-notification.ts)
@@ -35,7 +41,12 @@
 // 화면 이동 링크 — [취소]
 import Link from "next/link";
 // 기억 상자, form 제출 이벤트 모양
-import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition, type FormEvent } from "react";
+import {
+  createNotificationTemplateAction,
+  updateNotificationTemplateAction,
+} from "@/features/admin/actions/admin-notification-actions";
 // 입력칸 묶음
 import { AdminNotificationEditorFields } from "@/features/admin/components/organisms/AdminNotificationEditorFields";
 // 채널 이름표(값)와 입력값·템플릿 모양(type)
@@ -44,10 +55,15 @@ import {
   type AdminNotificationFormValues,
   type AdminNotificationTemplate,
 } from "@/features/admin/types/admin-notification";
+// ★ 변경 (2026-12-05, 새 Admin #38): 저장하지 않고 나갈 때 경고 도우미
+import { useUnsavedChangesWarning } from "@/features/admin/utils/use-unsaved-changes-warning";
 
 // 받는 값: template = 수정할 템플릿 (등록일 때는 안 넘김)
+// ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): + listHref — [취소]가 돌아갈 목록 주소 (예: "/notifications?channel=EMAIL")
 type AdminNotificationEditorTemplateProps = Readonly<{
+  listHref: string;
   template?: AdminNotificationTemplate;
+  apiConnected: boolean;
 }>;
 
 // 안내 글: error(빨강, 빈 칸) / info(보통, 저장 안 됨 안내)
@@ -76,13 +92,23 @@ function createInitialValues(template?: AdminNotificationTemplate): AdminNotific
 
 // 이름 붙여 내보내기
 export function AdminNotificationEditorTemplate({
+  listHref,
   template,
+  apiConnected,
 }: AdminNotificationEditorTemplateProps) {
   // 입력값 상자. useState(함수): 처음 한 번만 createInitialValues 를 실행
   const [values, setValues] = useState(() => createInitialValues(template));
+  // ★ 변경 (2026-12-05, 새 Admin #38): 처음 값을 따로 기억 (비교 기준 — 한 번 만든 뒤 바뀌지 않음)
+  const [initialValues] = useState(() => createInitialValues(template));
+  // ★ 변경: 칸 값을 글자로 바꿔 처음 값과 비교 → 하나라도 다르면 "저장하지 않은 변경 있음"
+  const hasUnsavedChanges = JSON.stringify(values) !== JSON.stringify(initialValues);
+  // ★ 변경: 변경이 있을 때만 나가기 전에 확인 (탭 닫기 · 새로고침 · [취소] · 메뉴)
+  useUnsavedChangesWarning(hasUnsavedChanges);
   // 미리보기 카드가 열려 있는지 / 안내 글 (없으면 null)
   const [previewOpen, setPreviewOpen] = useState(false);
   const [message, setMessage] = useState<EditorMessage | null>(null);
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
 
   // 칸이 바뀌면: 바뀐 칸만 덮어쓴 새 상자로
   function handleChange(patch: Partial<AdminNotificationFormValues>) {
@@ -101,10 +127,35 @@ export function AdminNotificationEditorTemplate({
       setMessage({ kind: "error", text: "알림 유형, 발송 채널, 제목, 내용을 모두 입력해 주세요." });
       return;
     }
-    // 모두 채웠음: 저장은 아직 없다고 알림
-    setMessage({
-      kind: "info",
-      text: "아직 저장되지 않습니다. 서버 저장은 API 가 정해진 뒤에 연결합니다.",
+    if (!apiConnected) {
+      setMessage({
+        kind: "info",
+        text: "입력을 확인했습니다. 실제 서비스에는 아직 반영되지 않습니다.",
+      });
+      return;
+    }
+    const payload = {
+      typeCode: values.typeCode.trim(),
+      channel: values.channel,
+      title: values.title.trim(),
+      content: values.content.trim(),
+      active: values.active,
+    };
+    startTransition(async () => {
+      const result =
+        template === undefined
+          ? await createNotificationTemplateAction(payload)
+          : await updateNotificationTemplateAction(template.id, payload);
+      if (!result.ok) {
+        setMessage({ kind: "error", text: result.message });
+        return;
+      }
+      if (template === undefined && result.data) {
+        router.push(`/notifications/${result.data.id}/edit`);
+        return;
+      }
+      setMessage({ kind: "info", text: "저장했습니다." });
+      router.refresh();
     });
   }
 
@@ -119,7 +170,12 @@ export function AdminNotificationEditorTemplate({
       className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-6"
     >
       {/* 입력칸 묶음 */}
-      <AdminNotificationEditorFields values={values} onChange={handleChange} />
+      {/* ★ 변경 (2026-12-10 — PR #77 리뷰 3번): 수정 화면(template 있음)이면 유형 · 채널 · 사용을 잠금 — 서버 수정은 제목 · 내용만 받음 */}
+      <AdminNotificationEditorFields
+        values={values}
+        onChange={handleChange}
+        lockFixedFields={template !== undefined}
+      />
 
       {/* 안내 글: 있을 때만. role="status" = 바뀌면 화면 읽기 프로그램이 읽어 줌 */}
       {message !== null && (
@@ -159,8 +215,9 @@ export function AdminNotificationEditorTemplate({
           미리보기
         </button>
         {/* [취소]: 알림 관리 목록으로 */}
+        {/* ★ 변경 (2026-12-06 — 알림 목록 복귀 때 검색 조건 유지): "/notifications" → listHref (같은 검색 결과의 목록으로 돌아감) */}
         <Link
-          href="/notifications"
+          href={listHref}
           className="rounded-md border border-border px-4 py-2 text-label-14 text-ink hover:bg-subtle"
         >
           취소
@@ -168,7 +225,8 @@ export function AdminNotificationEditorTemplate({
         {/* [저장]: form 제출 */}
         <button
           type="submit"
-          className="rounded-md bg-primary px-4 py-2 text-label-14 font-bold text-white hover:bg-primary-hover"
+          className="rounded-md bg-primary px-4 py-2 text-label-14 font-bold text-white hover:bg-primary-hover disabled:opacity-40"
+          disabled={isPending}
         >
           저장
         </button>

@@ -7,12 +7,17 @@
  *   - 바깥 div → <form method="get" action="/programs">. 칸마다 name 을 붙여 [검색]을 누르면 주소 뒤에 ?조건=값 이 붙고,
  *     page.tsx(서버)가 utils/admin-list-search.ts 로 걸러 표에 넘깁니다. 받은 조건(values)은 칸에 다시 채웁니다.
  *   - [검색] 에 type="submit" (공용 Button 기본이 "button"), 조건이 있으면 [초기화] 링크.
- *   - 아래 본문에 "모양만" 이라고 적힌 옛 설명은 이 변경 전 기록입니다.
+ *   - ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김): 아래 본문의 "모양만" 옛 설명을 지금 동작에 맞게 고쳤습니다.
  * ─────────────────────────────────────────────────────────────
+ *
+ * ★ 변경 (2026-12-04, 새 Admin #32 — [초기화] 뒤 검색칸 맞추기):
+ *   [초기화]는 주소만 바꾸는 이동(Next.js Link)이라, 이미 화면에 있는 칸은 처음 값(defaultValue)을
+ *   다시 넣지 않아 표는 전체인데 선택칸은 예전 값으로 남았습니다. 그 상태로 [검색]하면 지운 조건이 다시 걸렸습니다.
+ *   검색 조건으로 만든 이름표(key)를 form 에 붙여, 조건이 바뀌면 검색줄을 새로 그리게 했습니다.
  *
  * [이 파일은 무엇인가]
  * - 프로그램을 찾을 때 쓰는 검색줄입니다. (검색어 칸 + 선택칸 2개 + 검색 버튼)
- * - 지금은 "모양만" 만듭니다. 골라도, 눌러도 아직 표가 바뀌지 않는 것이 정상입니다. (API 확정 후 별도 Issue)
+ * - [검색]을 누르면 주소의 검색 조건이 바뀌고 표가 걸러집니다. (지금은 임시 데이터를 거름 — API 확정 후 서버 검색으로)  ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김)
  *
  * [왜 molecules 인가]
  * - 입력칸·선택칸·버튼을 "검색"이라는 하나의 역할로 묶은 작은 부품이라 molecules 에 둡니다.
@@ -22,7 +27,7 @@
  *
  * [값의 출처 — DDL로 데이터, Figma로 배치]
  * - 운영 상태 ▼: 전체 / 활성 / 중지 (DDL programs.status) + "관리자 중지" (DDL adminSuspended 를 거르는 선택지, 판단)
- * - 카테고리 ▼: 전체 / 숙박형 / 당일형 / 체험형 / 휴식형 (DDL programs.category)
+ * - 카테고리 ▼: 전체 / 템플스테이 / 사찰음식 / 마음챙김 / 선무도 / 그 밖의 수행 (★ 변경 2026-12-11, #91: 서버 새 값 5개)
  * - 선택지 글자는 types/admin-program.ts 의 이름표 목록에서 가져옵니다 → 표의 배지 글자와 항상 같음
  *
  * [작동 순서]
@@ -74,7 +79,7 @@ const statusOptions = [
   { value: "ADMIN_SUSPENDED", label: "관리자 중지" },
 ];
 
-// 카테고리 선택지: [전체, 숙박형, 당일형, 체험형, 휴식형]
+// ★ 변경 (#91): 카테고리 선택지 = [전체, 서버 새 값 5개의 한글 이름표]
 const categoryOptions = [
   allOption,
   ...(Object.keys(adminProgramCategoryLabels) as AdminProgramCategory[]).map((category) => ({
@@ -94,10 +99,15 @@ export function AdminProgramSearchBar({ values }: Readonly<{ values: AdminProgra
   const hasCondition = Object.entries(values).some(
     ([key, value]) => value !== "" && !(key === "sort" && value === "latest"),
   );
+  // ★ 변경 (2026-12-04, 새 Admin #32 — [초기화] 뒤 검색칸 맞추기): 검색 조건 전체를 글자 하나로 만든 이름표.
+  //   조건이 바뀌면(검색 · [초기화] · 뒤로 가기) 이름표가 달라져 React 가 검색줄을 새로 그림 → 칸이 주소의 조건과 같아짐
+  const formKey = JSON.stringify(values);
+
   return (
     // 흰 카드 상자: 칸들을 가로로, 좁으면 다음 줄로(flex-wrap), 아래쪽 맞춤(items-end), 사이 16px, 안쪽 여백 20px
     // ★ 변경: div → form. method="get": 칸 값을 주소 뒤에 붙여 같은 화면으로 이동
     <form
+      key={formKey}
       method="get"
       action="/programs"
       role="search"
@@ -143,7 +153,7 @@ export function AdminProgramSearchBar({ values }: Readonly<{ values: AdminProgra
         <label htmlFor="admin-program-category" className="text-label-13 text-muted">
           카테고리
         </label>
-        {/* 처음에는 "전체". 선택지: 전체 / 숙박형 / 당일형 / 체험형 / 휴식형 */}
+        {/* 처음에는 "전체". 선택지: 전체 / 템플스테이 / 사찰음식 / 마음챙김 / 선무도 / 그 밖의 수행 (★ 변경 #91) */}
         <SelectField id="admin-program-category" name="category" defaultValue={values.category}>
           {categoryOptions.map((option) => (
             <option key={option.label} value={option.value}>
@@ -153,7 +163,7 @@ export function AdminProgramSearchBar({ values }: Readonly<{ values: AdminProgra
         </SelectField>
       </div>
 
-      {/* ── 검색 버튼 ── 팀 Button 은 기본 type="button" 이라 눌러도 아무 일 없음 (모양만). h-12 py-0: 높이 48px 맞춤 */}
+      {/* ── 검색 버튼 ── type="submit" 을 직접 줌 (팀 Button 기본은 "button"). 누르면 표를 거름. h-12 py-0: 높이 48px 맞춤  ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김) */}
       {/* ★ 변경: type="submit" — 누르면 form 이 주소 이동 */}
       <Button type="submit" className="h-12 py-0">
         검색

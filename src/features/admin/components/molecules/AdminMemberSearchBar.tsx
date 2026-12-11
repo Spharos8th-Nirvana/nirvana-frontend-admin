@@ -12,6 +12,11 @@
  *   - [초기화] 링크를 더했습니다 (조건 없는 /members 로).
  *   - 검색어 칸 안내 글을 "이메일 / 이름 / 닉네임" → "이메일 / 이름" 으로 (임시 데이터에 닉네임이 없음)
  *
+ * ★ 변경 (2026-12-04, 새 Admin #32 — [초기화] 뒤 검색칸 맞추기):
+ *   [초기화]는 주소만 바꾸는 이동(Next.js Link)이라, 이미 화면에 있는 칸은 처음 값(defaultValue)을
+ *   다시 넣지 않아 표는 전체인데 선택칸은 예전 값으로 남았습니다. 그 상태로 [검색]하면 지운 조건이 다시 걸렸습니다.
+ *   검색 조건으로 만든 이름표(key)를 form 에 붙여, 조건이 바뀌면 검색줄을 새로 그리게 했습니다.
+ *
  * [이 파일은 무엇인가]
  * - 회원을 찾을 때 쓰는 검색줄입니다. (검색어 칸 + 선택칸 3개 + [검색] + [초기화])
  *
@@ -60,11 +65,10 @@ type AdminMemberSearchBarProps = Readonly<{
 // 선택칸에 넣을 목록들. "전체"는 "고르지 않음"을 뜻합니다.
 // value: 컴퓨터가 쓰는 값 (빈 글자 "" = 전체), label: 화면에 보이는 글자
 // ★ 변경 (Issue #18): 계정 상태에 "탈퇴 대기", "탈퇴" 를 추가했습니다. (표의 계정 상태 5가지와 맞춤)
+// ★ 변경 (2026-12-10): "가입 처리 중"(PENDING_REGISTRATION) 추가 — 표의 계정 상태 6가지와 맞춤
 const statusOptions = [
   { value: "", label: "전체" },
-  ...(["ACTIVE", "INACTIVE", "SUSPENDED", "WITHDRAWN_PENDING", "WITHDRAWN"] as const).map(
-    (value) => ({ value, label: adminMemberStatusLabels[value] }),
-  ),
+  ...Object.entries(adminMemberStatusLabels).map(([value, label]) => ({ value, label })),
 ];
 
 // 회원 유형 (임시 — DDL 에 없음)
@@ -86,18 +90,26 @@ const joinMethodOptions = [
 // 이름 붙여 내보내기
 export function AdminMemberSearchBar({ values }: AdminMemberSearchBarProps) {
   // ★ 변경: 조건이 하나라도 있으면 [초기화]를 보여 줌
-  const hasCondition = Object.values(values).some((value) => value !== "");
+  const hasCondition = Boolean(
+    values.keyword || values.status || values.memberType || values.join || values.size !== 20,
+  );
+
+  // ★ 변경 (2026-12-04, 새 Admin #32 — [초기화] 뒤 검색칸 맞추기): 검색 조건 전체를 글자 하나로 만든 이름표.
+  //   조건이 바뀌면(검색 · [초기화] · 뒤로 가기) 이름표가 달라져 React 가 검색줄을 새로 그림 → 칸이 주소의 조건과 같아짐
+  const formKey = JSON.stringify(values);
 
   return (
     // ★ 변경: div → form. method="get": 칸 값을 주소 뒤(?keyword=…)에 붙여 이동
     // action="/members": 같은 화면으로. role="search": 화면 읽기 프로그램에 "검색 영역"이라고 알림
     <form
+      key={formKey}
       method="get"
       action="/members"
       role="search"
       aria-label="회원 검색"
       className="flex flex-wrap items-end gap-4 rounded-xl border border-border bg-surface p-5"
     >
+      {values.size !== 20 && <input type="hidden" name="size" value={values.size} />}
       {/* 검색어 칸: 남는 너비를 가장 많이, 최소 240px. name="keyword" ★ 변경 */}
       <div className="flex min-w-60 flex-1 flex-col gap-2">
         <label htmlFor="admin-member-keyword" className="text-label-13 text-muted">
@@ -109,7 +121,7 @@ export function AdminMemberSearchBar({ values }: AdminMemberSearchBarProps) {
           type="search"
           defaultValue={values.keyword}
           maxLength={100}
-          placeholder="이메일 / 이름"
+          placeholder="이메일"
           className="h-12 rounded-md border border-border bg-white px-3 text-sm text-ink outline-none focus:border-primary"
         />
       </div>

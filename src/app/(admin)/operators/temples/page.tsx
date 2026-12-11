@@ -57,6 +57,9 @@ import { AdminTempleSummaryCards } from "@/features/admin/components/organisms/A
 import { AdminTempleSearchBar } from "@/features/admin/components/molecules/AdminTempleSearchBar";
 // 등록된 사찰 표 (organisms — 파일 6)
 import { AdminTempleTable } from "@/features/admin/components/organisms/AdminTempleTable";
+// ★ 변경 (API 2단계): 등록 사찰 목록 API, 실패 시 임시 10곳
+import { adminApiFallbackNotice } from "@/features/admin/api/admin-api-notice";
+import { getAdminTemples } from "@/features/admin/api/admin-program-temple-api";
 // 임시 사찰 데이터 10곳 (파일 2)
 import { adminTemples } from "@/features/admin/data/admin-temples";
 // ★ 변경: 주소의 검색 조건 정리 + 목록 거르기 도우미
@@ -79,8 +82,11 @@ export const metadata: Metadata = {
 export default async function AdminOperatorTemplesPage({ searchParams }: PageProps) {
   // ★ 변경: 주소의 검색 조건 → 정리된 조건 (모르는 값은 "전체")
   const search = parseTempleSearch(await searchParams);
+  const listResult = await getAdminTemples();
+  const temples = listResult.kind === "ok" ? listResult.data : adminTemples;
+  const fallbackNotice = adminApiFallbackNotice(listResult, "등록 사찰");
   // ★ 변경: 조건에 맞는 것만 (조건이 없으면 전체 그대로)
-  const rows = filterTemples(adminTemples, search);
+  const rows = filterTemples(temples, search);
 
   return (
     // main: 본문 영역. p-8: 안쪽 여백 32px (운영자 신청 탭·회원 관리와 같음)
@@ -92,8 +98,14 @@ export default async function AdminOperatorTemplesPage({ searchParams }: PagePro
       {/* 탭 줄: current="temples" → [등록 사찰] 이 지금 탭(진한 글자 + 밑줄). [운영자 신청]을 누르면 /operators */}
       <AdminOperatorTabs current="temples" />
 
-      {/* 요약 카드 4장: 전체 사찰 / 운영 중 / 준비 중 / 비활성·폐쇄 — 임시 데이터에서 셈 */}
-      <AdminTempleSummaryCards temples={adminTemples} />
+      {fallbackNotice ? (
+        <p role="status" className="text-label-13 text-muted">
+          {fallbackNotice}
+        </p>
+      ) : null}
+
+      {/* 요약 카드 4장: 전체 사찰 / 운영 중 / 준비 중 / 비활성·폐쇄 */}
+      <AdminTempleSummaryCards temples={temples} />
 
       {/* 검색줄 (★ 변경 2026-12-03: 실제로 거름) */}
       <AdminTempleSearchBar values={search} />

@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * ─────────────────────────────────────────────────────────────
  * 파일: src/features/admin/components/organisms/AdminOperatorApplicationReviewPanel.tsx
@@ -8,7 +10,7 @@
  * - 표에서 [검토]로 고른 입점 신청 한 건의 자세한 정보를 보여 주는 오른쪽 칸입니다. (학교 비유: 칠판)
  * - 이 칸은 "보여 주기만" 합니다. 어떤 신청을 보여 줄지는 묶음 부품(AdminOperatorsTemplate — 파일 7)이 알려 줍니다.
  * - 아무 신청도 고르지 않았으면 "목록에서 [검토]를 누르면 여기에 신청이 표시됩니다" 안내만 보여 줍니다.
- * - [반려] [승인] 버튼은 "모양만" 있습니다. 눌러도 저장되지 않는 것이 정상입니다. (저장은 API 확정 후 별도 Issue)
+ * - ★ 변경 (새 Admin #34): [반려] [승인]과 서류 [열기]는 연결 전 비활성화하고 이유를 안내합니다.
  *
  * [왜 organisms 인가]
  * - 신청 정보 상자 + 배지 + 증명서 줄 + 검토 기록 + 입력칸 + 버튼을 묶어 "검토"라는 큰 덩어리 하나를 이루는 부품이라 organisms 에 둡니다.
@@ -30,7 +32,7 @@
  * [이미 처리된 신청(승인·반려)을 고르면] — 판단, 팀 확인 필요
  * - DDL 상 승인·반려는 한 번 처리하면 끝나는 일이라, 처리된 신청은 다시 처리하지 못하게:
  *     검토자·검토일을 보여 주고, 반려 사유는 저장된 글을 읽기 전용으로 보여 주고, [반려] [승인] 버튼은 흐리게(누를 수 없게) 둡니다.
- * - 대기(PENDING) 신청만 반려 사유를 쓸 수 있고 버튼이 진하게 보입니다. (그래도 저장은 아직 안 됨)
+ * - 대기(PENDING) 신청만 반려 사유를 쓸 수 있습니다. 저장 버튼은 API 연결 전까지 비활성화합니다.
  *
  * [작동 순서]
  * 1) 묶음 부품(파일 7)이 지금 고른 신청(없으면 null)을 application 으로 넘겨줍니다.
@@ -50,12 +52,22 @@
  *   hover:bg-primary-hover, text-white, text-label-12, text-label-13, text-label-14, text-body-15, focus:border-primary
  *
  * [Server / Client]
- * - 이 파일에는 'use client' 가 없습니다. 이 칸 안에는 클릭에 반응하는 코드가 없기 때문입니다.
- * - 묶음 부품(파일 7, Client Component) 안에서 불리므로, 실제로는 브라우저에서도 함께 그려집니다.
+ * - 반려 사유 입력과 승인·반려 동작을 처리하는 Client Component입니다. (맨 위 "use client")
+ *
+ * [★ 변경 — 2026-12-11, #96]
+ * - detailNotice: [검토]로 고른 신청을 서버에서 단건 조회하지 못했을 때의 안내 (404 → "…항목을 찾을 수 없습니다.")
+ * - 증명서: 파일 번호(certificateMediaUuid)가 있으면 "증명서가 제출되었습니다." + 열람 불가 안내 (파일 열기는 아직 안 됨)
+ * - 검토자 이름: 서버 응답에 없어서, 없으면 "검토자 …" 를 빼고 검토일만
  * ─────────────────────────────────────────────────────────────
  */
 
 // 신청 한 건의 "모양(타입)" (모양만 쓰므로 import type)
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import {
+  approveOperatorApplicationAction,
+  rejectOperatorApplicationAction,
+} from "@/features/admin/actions/admin-operator-actions";
 import type { AdminOperatorApplication } from "@/features/admin/types/admin-operator-application";
 // 영어 코드 → 한글 글자 이름표 목록 3개
 import {
@@ -69,26 +81,38 @@ import {
 // AdminOperatorApplication | null → "AdminOperatorApplication 이거나, 또는 null(없음)" 이라는 뜻
 type AdminOperatorApplicationReviewPanelProps = Readonly<{
   application: AdminOperatorApplication | null;
+  // ★ 변경 (2026-12-11, #96): 단건 조회 실패 안내 (없으면 null)
+  detailNotice: string | null;
+  apiConnected: boolean;
 }>;
 
 // 큰 버튼 공통 모양 ([반려] [승인]) — 회원 이용 제한 칸의 버튼과 같은 크기
-// disabled:...: 누를 수 없을 때(처리된 신청) 흐리게 + 마우스 모양을 "금지"로
+// disabled:...: 처리할 수 없는 버튼은 흐리게 + 마우스 모양을 "금지"로 표시합니다.
 const buttonBaseClassName =
   "rounded-md px-4 py-2.5 text-label-14 font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40";
 
 // 작은 테두리 버튼 모양 ([열기]) — 표의 [검토] 버튼과 같은 크기
 const smallButtonClassName =
-  "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle";
+  "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink disabled:cursor-not-allowed disabled:opacity-40";
+
+// ★ 변경 (2026-12-11, #96): 증명서 안내를 버튼 옆 글자로도 보여 줌 (예전: 화면 읽기 전용 "서류 열기는 준비 중이에요.")
+//   파일 열기(media 서비스)는 아직 연결 전이라 [열기] 버튼은 계속 잠금
+const certificateUnavailable = "현재 이 화면에서 증명서를 열람할 수 없습니다.";
+const reviewUnavailable = "승인·반려 저장은 준비 중이에요.";
 
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminOperatorApplicationReviewPanel } 로 가져다 씁니다.
 export function AdminOperatorApplicationReviewPanel({
   application,
+  detailNotice,
+  apiConnected,
 }: AdminOperatorApplicationReviewPanelProps) {
   return (
     // 흰 카드 상자 (검색줄·표와 같은 모양)
     // section + aria-labelledby: 아래 h2 제목을 이 영역의 이름으로 (화면 읽기 프로그램용)
     // flex flex-col gap-4: 안의 내용을 위에서 아래로, 사이 간격 16px
     <section
+      // ★ 변경 (#96): [검토] 링크가 주소 끝 #admin-operator-application-review 로 이 칸까지 내려옴
+      id="admin-operator-application-review"
       aria-labelledby="admin-operator-application-review-title"
       className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
     >
@@ -98,7 +122,12 @@ export function AdminOperatorApplicationReviewPanel({
       </h2>
 
       {/* 조건 ? A : B → application 이 null(안 고름)이면 A(안내), 있으면 B(신청 정보) */}
-      {application === null ? (
+      {/* ★ 변경 (#96): 단건 조회 실패면 안내 → 안 골랐으면 안내 → 골랐으면 신청 정보 */}
+      {detailNotice ? (
+        <p role="status" className="rounded-md bg-subtle p-4 text-label-13 text-muted">
+          {detailNotice}
+        </p>
+      ) : application === null ? (
         // 안내 글: 회색 상자 안에 흐린 글씨 (회원 이용 제한 칸과 같은 모양)
         <p className="rounded-md bg-subtle p-4 text-label-13 text-muted">
           목록에서 [검토]를 누르면 여기에 신청이 표시됩니다.
@@ -106,7 +135,7 @@ export function AdminOperatorApplicationReviewPanel({
       ) : (
         // key={application.id}: 다른 신청을 고르면 안의 입력칸(반려 사유)을 새로 만듦 (위 [작동 순서] 4번)
         // ReviewDetail: 신청 한 건의 내용을 그리는 이 파일 전용 조각 (아래에 있음)
-        <ReviewDetail key={application.id} application={application} />
+        <ReviewDetail key={application.id} application={application} apiConnected={apiConnected} />
       )}
     </section>
   );
@@ -117,11 +146,15 @@ export function AdminOperatorApplicationReviewPanel({
 // export 하지 않으므로 다른 파일에서는 쓸 수 없습니다. (이 파일 전용)
 type ReviewDetailProps = Readonly<{
   application: AdminOperatorApplication;
+  apiConnected: boolean;
 }>;
 
-function ReviewDetail({ application }: ReviewDetailProps) {
-  // 아직 처리하지 않은(대기) 신청인지 (참/거짓). 대기일 때만 반려 사유를 쓰고 버튼을 누를 수 있게 함
-  const isPending = application.status === "PENDING";
+function ReviewDetail({ application, apiConnected }: ReviewDetailProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [rejectReason, setRejectReason] = useState(application.rejectReason ?? "");
+  const [message, setMessage] = useState<string | null>(null);
+  const isPendingStatus = application.status === "PENDING";
 
   return (
     // 안의 내용을 위에서 아래로, 사이 간격 16px
@@ -160,15 +193,27 @@ function ReviewDetail({ application }: ReviewDetailProps) {
       {/* ── 4) 증명서 파일 ── */}
       <div className="flex flex-col gap-2 border-b border-border pb-4">
         <p className="text-label-13 font-bold text-ink">증명서 파일</p>
-        {/* 조건 ? A : B → 증명서 이름이 있으면 A(이름 + [열기]), 없으면 B(안내 글) */}
-        {/* (DDL 에서 증명서 칸은 비어 있을 수 있음 — 임시 데이터 ③번 신청이 이 경우) */}
-        {application.certificateFileName ? (
-          // 파일 이름(왼쪽) + [열기](오른쪽)
-          <div className="flex items-center justify-between gap-2">
-            {/* break-all: 긴 파일 이름이 칸을 넘으면 줄바꿈 */}
-            <p className="text-label-13 break-all text-ink">{application.certificateFileName}</p>
-            {/* [열기] (모양만). 실제로 파일을 여는 동작은 범위 밖 (Issue #20) */}
-            <button type="button" className={smallButtonClassName}>
+        {/* ★ 변경 (#96): 파일 번호(서버) 또는 파일 이름(임시 데이터)이 있으면 제출됨. 이름이 없으면 "증명서가 제출되었습니다." */}
+        {application.certificateMediaUuid || application.certificateFileName ? (
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-label-13 wrap-anywhere text-ink">
+                {application.certificateFileName ?? "증명서가 제출되었습니다."}
+              </p>
+              <p
+                id="admin-operator-certificate-unavailable"
+                className="mt-1 text-label-12 text-muted"
+              >
+                {certificateUnavailable}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled
+              title={certificateUnavailable}
+              aria-describedby="admin-operator-certificate-unavailable"
+              className={smallButtonClassName}
+            >
               열기
             </button>
           </div>
@@ -183,8 +228,9 @@ function ReviewDetail({ application }: ReviewDetailProps) {
       {application.reviewedAt ? (
         <p className="text-label-12 text-muted">
           {/* 예: "검토자 관리자 예시 · 검토일 2026.11.22 · 승인" */}
-          검토자 {application.reviewerName} · 검토일 {application.reviewedAt} ·{" "}
-          {adminApprovalStatusLabels[application.status]}
+          {/* ★ 변경 (#96): 서버 응답에는 검토자 이름이 없음 → 있을 때만 "검토자 …" */}
+          {application.reviewerName ? `검토자 ${application.reviewerName} · ` : null}검토일{" "}
+          {application.reviewedAt} · {adminApprovalStatusLabels[application.status]}
         </p>
       ) : (
         <p className="text-label-12 text-muted">검토자 · 검토일 (처리 후 표시)</p>
@@ -201,7 +247,7 @@ function ReviewDetail({ application }: ReviewDetailProps) {
         </label>
         {/* textarea: 여러 줄 글자 입력칸. rows={4}: 처음 높이 4줄 */}
         {/* defaultValue: 반려된 신청이면 저장된 사유를 미리 보여 줌, 아니면 빈칸 (?? "" = 값이 없으면 빈 글자) */}
-        {/* readOnly={!isPending}: 처리된 신청은 읽기만 가능 (다시 쓰지 못하게) */}
+        {/* readOnly={!isPendingStatus}: 처리된 신청은 읽기만 가능 (다시 쓰지 못하게) */}
         {/* maxLength={500}: DDL rejectReason VARCHAR(500) 과 같은 글자 수 제한 */}
         {/* placeholder: 대기 신청일 때만 안내 글자 */}
         {/* resize-none: 칸 크기를 마우스로 늘리지 못하게 (모양 유지), read-only:bg-subtle: 읽기 전용이면 회색 배경 */}
@@ -209,30 +255,57 @@ function ReviewDetail({ application }: ReviewDetailProps) {
           id="admin-operator-application-reject-reason"
           rows={4}
           maxLength={500}
-          defaultValue={application.rejectReason ?? ""}
-          readOnly={!isPending}
-          placeholder={isPending ? "반려할 때 사유를 적어 주세요." : undefined}
+          value={rejectReason}
+          onChange={(event) => setRejectReason(event.target.value)}
+          readOnly={!isPendingStatus}
+          placeholder={isPendingStatus ? "반려할 때 사유를 적어 주세요." : undefined}
           className="resize-none rounded-md border border-border bg-white p-3 text-label-13 text-ink outline-none focus:border-primary read-only:bg-subtle"
         />
       </div>
 
-      {/* ── 7) [반려] [승인] (모양만) ── */}
+      {/* ── 7) [반려] [승인] ── */}
+      {/* ★ 변경 (새 Admin #34): 저장할 수 없는 이유를 두 버튼에 연결합니다. */}
+      <span id="admin-operator-review-unavailable" className="sr-only">
+        {reviewUnavailable}
+      </span>
       {/* justify-end: 오른쪽 끝으로 붙임, gap-2: 버튼 사이 8px */}
+      {message !== null ? (
+        <p role="status" className="text-label-13 text-muted">
+          {message}
+        </p>
+      ) : null}
       <div className="flex justify-end gap-2">
-        {/* 보조 버튼 [반려]: 테두리만 (Figma 의 흰 버튼 자리) */}
-        {/* disabled={!isPending}: 이미 처리된 신청이면 누를 수 없게 흐리게 */}
         <button
           type="button"
-          disabled={!isPending}
-          className={`${buttonBaseClassName} border border-border text-ink hover:bg-subtle`}
+          disabled={!isPendingStatus || !apiConnected || isPending}
+          title={apiConnected ? undefined : reviewUnavailable}
+          aria-describedby={apiConnected ? undefined : "admin-operator-review-unavailable"}
+          className={`${buttonBaseClassName} border border-border text-ink`}
+          onClick={() => {
+            if (!apiConnected || !isPendingStatus) return;
+            startTransition(async () => {
+              const result = await rejectOperatorApplicationAction(application.id, rejectReason);
+              setMessage(result.ok ? "반려했습니다." : result.message);
+              if (result.ok) router.refresh();
+            });
+          }}
         >
           반려
         </button>
-        {/* 주요 버튼 [승인]: 딥그린 배경 + 흰 글자 (Figma 의 검은 버튼 자리) */}
         <button
           type="button"
-          disabled={!isPending}
-          className={`${buttonBaseClassName} bg-primary text-white hover:bg-primary-hover`}
+          disabled={!isPendingStatus || !apiConnected || isPending}
+          title={apiConnected ? undefined : reviewUnavailable}
+          aria-describedby={apiConnected ? undefined : "admin-operator-review-unavailable"}
+          className={`${buttonBaseClassName} bg-primary text-white`}
+          onClick={() => {
+            if (!apiConnected || !isPendingStatus) return;
+            startTransition(async () => {
+              const result = await approveOperatorApplicationAction(application.id);
+              setMessage(result.ok ? "승인했습니다." : result.message);
+              if (result.ok) router.refresh();
+            });
+          }}
         >
           승인
         </button>

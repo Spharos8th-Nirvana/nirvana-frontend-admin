@@ -7,12 +7,17 @@
  *   - 바깥 div → <form method="get" action="/operators">. 칸마다 name 을 붙여 [검색]을 누르면 주소 뒤에 ?조건=값 이 붙고,
  *     page.tsx(서버)가 utils/admin-list-search.ts 로 걸러 표에 넘깁니다. 받은 조건(values)은 칸에 다시 채웁니다.
  *   - [검색] 에 type="submit" (공용 Button 기본이 "button"), 조건이 있으면 [초기화] 링크.
- *   - 아래 본문에 "모양만" 이라고 적힌 옛 설명은 이 변경 전 기록입니다.
+ *   - ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김): 아래 본문의 "모양만" 옛 설명을 지금 동작에 맞게 고쳤습니다.
  * ─────────────────────────────────────────────────────────────
+ *
+ * ★ 변경 (2026-12-04, 새 Admin #32 — [초기화] 뒤 검색칸 맞추기):
+ *   [초기화]는 주소만 바꾸는 이동(Next.js Link)이라, 이미 화면에 있는 칸은 처음 값(defaultValue)을
+ *   다시 넣지 않아 표는 전체인데 선택칸은 예전 값으로 남았습니다. 그 상태로 [검색]하면 지운 조건이 다시 걸렸습니다.
+ *   검색 조건으로 만든 이름표(key)를 form 에 붙여, 조건이 바뀌면 검색줄을 새로 그리게 했습니다.
  *
  * [이 파일은 무엇인가]
  * - 입점 신청을 찾을 때 쓰는 검색줄입니다. (검색어 칸 + 선택칸 2개 + 신청 기간 + 검색 버튼)
- * - 지금은 "모양만" 만듭니다. 골라도, 눌러도 아직 아무 일도 일어나지 않는 것이 정상입니다.
+ * - [검색]을 누르면 주소의 검색 조건이 바뀌고 표가 걸러집니다. (지금은 임시 데이터를 거름 — API 확정 후 서버 검색으로)  ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김)
  *   실제로 표가 걸러지는 동작은 API가 정해진 뒤 별도 Issue 에서 만듭니다. (Issue #20 범위 밖)
  *
  * [왜 molecules 인가]
@@ -33,7 +38,7 @@
  * 1) 페이지(src/app/(admin)/operators/page.tsx — 파일 8)가 탭 줄 아래에 이 부품을 놓습니다.
  * 2) 파일 1 의 이름표 목록을 [{ value, label }] 모양의 선택지 목록으로 바꿉니다. (맨 앞에 "전체" 추가)
  * 3) 선택지 목록을 .map() 으로 <option> 들로 만들어 보여 줍니다.
- * 4) 지금은 고르거나 눌러도 결과가 바뀌지 않습니다. (모양만)
+ * 4) [검색]을 누르면 걸러진 목록이 표에 나옵니다.  ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김)
  *
  * [연결점]
  * - 가져다 쓰는 것:
@@ -73,7 +78,8 @@ import type {
 // 선택칸 맨 앞의 "전체" 한 줄. value 가 빈 글자("")면 "고르지 않음(전체)"이라는 뜻입니다.
 const allOption = { value: "", label: "전체" };
 
-// API 확인 결과 선택지: [전체, 조회 실패, 고유번호 미지원]
+// API 확인 결과 선택지: [전체, 확인 결과 미제공, 조회 실패, 고유번호 미지원]
+// ★ 변경 (2026-12-11, #96): 이름표 목록에 "확인 결과 미제공"(NOT_PROVIDED)이 더해져 선택지에도 자동으로 들어감 (이 파일 코드는 그대로)
 // Object.keys(이름표 목록): 목록의 왼쪽 값들(API_ERROR, UNSUPPORTED)만 꺼냅니다.
 // as AdminApiFailureType[]: "이 값들은 AdminApiFailureType 이다"라고 TypeScript에 알려 줍니다.
 //   (Object.keys 는 원래 그냥 글자 목록으로 돌려주기 때문에, 아래에서 이름표를 찾을 때 오류가 나지 않게 하려는 것)
@@ -105,6 +111,10 @@ export function AdminOperatorApplicationSearchBar({
   const hasCondition = Object.entries(values).some(
     ([key, value]) => value !== "" && !(key === "sort" && value === "latest"),
   );
+  // ★ 변경 (2026-12-04, 새 Admin #32 — [초기화] 뒤 검색칸 맞추기): 검색 조건 전체를 글자 하나로 만든 이름표.
+  //   조건이 바뀌면(검색 · [초기화] · 뒤로 가기) 이름표가 달라져 React 가 검색줄을 새로 그림 → 칸이 주소의 조건과 같아짐
+  const formKey = JSON.stringify(values);
+
   return (
     // 흰 카드 상자 (회원 관리 검색줄과 같은 모양)
     // flex flex-wrap: 칸들을 가로로 나란히, 화면이 좁으면 다음 줄로 넘김
@@ -112,15 +122,16 @@ export function AdminOperatorApplicationSearchBar({
     // gap-4: 칸 사이 16px, rounded-xl: 모서리 둥글게, border: 테두리, p-5: 안쪽 여백 20px
     // ★ 변경: div → form. method="get": 칸 값을 주소 뒤에 붙여 같은 화면으로 이동
     <form
+      key={formKey}
       method="get"
       action="/operators"
       role="search"
       aria-label="운영자 신청 검색"
-      className="flex flex-wrap items-end gap-4 rounded-xl border border-border bg-surface p-5"
+      className="flex min-w-0 max-w-full flex-col gap-4 rounded-xl border border-border bg-surface p-5 sm:flex-row sm:flex-wrap sm:items-end"
     >
       {/* ── 검색어 칸 ── */}
       {/* flex-1: 남는 너비를 이 칸이 가장 많이 차지, min-w-60: 최소 240px */}
-      <div className="flex min-w-60 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 w-full basis-full flex-col gap-2 sm:min-w-60 sm:flex-1">
         {/* label: 칸 이름표 (Figma 글자 "검색"). htmlFor 와 아래 input 의 id 가 같아야 서로 연결됩니다 */}
         <label htmlFor="admin-operator-application-keyword" className="text-label-13 text-muted">
           검색
@@ -134,13 +145,13 @@ export function AdminOperatorApplicationSearchBar({
           defaultValue={values.keyword}
           type="search"
           placeholder="신청인 ID / 등록번호 / 사업자명"
-          className="h-12 rounded-md border border-border bg-white px-3 text-sm text-ink outline-none focus:border-primary"
+          className="h-12 min-w-0 flex-1 basis-[7.5rem] rounded-md border border-border bg-white px-2 text-sm text-ink outline-none focus:border-primary"
         />
       </div>
 
       {/* ── API 확인 결과 선택칸 ── */}
       {/* w-40: 너비 160px */}
-      <div className="flex w-40 flex-col gap-2">
+      <div className="flex w-full min-w-0 basis-[calc(50%-0.5rem)] flex-col gap-2 sm:w-40 sm:basis-auto">
         {/* 칸 이름표 (Figma 글자 "API 확인 결과") */}
         <label htmlFor="admin-operator-application-api-result" className="text-label-13 text-muted">
           API 확인 결과
@@ -162,7 +173,7 @@ export function AdminOperatorApplicationSearchBar({
       </div>
 
       {/* ── 승인 상태 선택칸 ── */}
-      <div className="flex w-40 flex-col gap-2">
+      <div className="flex w-full min-w-0 basis-[calc(50%-0.5rem)] flex-col gap-2 sm:w-40 sm:basis-auto">
         {/* 칸 이름표 (Figma 글자 "승인 상태") */}
         <label htmlFor="admin-operator-application-status" className="text-label-13 text-muted">
           승인 상태
@@ -185,10 +196,10 @@ export function AdminOperatorApplicationSearchBar({
       {/* ── 신청 기간 (시작일 ~ 종료일) ── */}
       {/* fieldset: 서로 관련된 입력칸 여러 개를 하나로 묶는 태그 (날짜 칸 2개를 "신청 기간" 하나로 묶음) */}
       {/* legend: fieldset 의 이름표. 화면 읽기 프로그램이 "신청 기간" 묶음이라고 읽어 줌 */}
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex min-w-0 w-full basis-full flex-col gap-2">
         <legend className="mb-2 text-label-13 text-muted">신청 기간</legend>
         {/* 날짜 칸 2개와 "~" 를 가로로 나란히 (items-center: 세로 가운데 맞춤, gap-2: 사이 8px) */}
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           {/* input type="date": 달력에서 날짜를 고르는 칸 (브라우저 기본 달력 사용, 새 패키지 설치 없음) */}
           {/* aria-label: 칸마다 보이는 이름표가 없어서, 화면 읽기 프로그램용 이름을 따로 붙임 */}
           <input
@@ -196,7 +207,7 @@ export function AdminOperatorApplicationSearchBar({
             name="from"
             defaultValue={values.from}
             aria-label="신청 기간 시작일"
-            className="h-12 rounded-md border border-border bg-white px-3 text-sm text-ink outline-none focus:border-primary"
+            className="h-12 min-w-0 flex-1 basis-[7.5rem] rounded-md border border-border bg-white px-2 text-sm text-ink outline-none focus:border-primary"
           />
           {/* 두 날짜 사이의 "~" (부터 ~ 까지). aria-hidden: 화면 읽기 프로그램은 읽지 않게 함 (꾸밈 글자) */}
           <span aria-hidden="true" className="text-muted">
@@ -208,13 +219,13 @@ export function AdminOperatorApplicationSearchBar({
             name="to"
             defaultValue={values.to}
             aria-label="신청 기간 종료일"
-            className="h-12 rounded-md border border-border bg-white px-3 text-sm text-ink outline-none focus:border-primary"
+            className="h-12 min-w-0 flex-1 basis-[7.5rem] rounded-md border border-border bg-white px-2 text-sm text-ink outline-none focus:border-primary"
           />
         </div>
       </fieldset>
 
       {/* ── 검색 버튼 ── */}
-      {/* 팀 Button 은 기본 type="button" 이라 눌러도 아무 일도 일어나지 않습니다 (모양만) */}
+      {/* 팀 Button 기본은 type="button" 이라 아래에서 type="submit" 을 직접 줌 → 누르면 표를 거름  ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김) */}
       {/* h-12 py-0: 다른 칸과 높이(48px)를 맞춤 */}
       {/* ★ 변경: type="submit" — 누르면 form 이 주소 이동 */}
       <Button type="submit" className="h-12 py-0">

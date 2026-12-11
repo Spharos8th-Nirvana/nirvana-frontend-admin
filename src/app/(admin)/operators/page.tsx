@@ -27,8 +27,10 @@
  * 2) Next.js가 바깥 틀부터 조립합니다.
  *      src/app/layout.tsx (루트) → src/app/(admin)/layout.tsx (사이드바 틀) → 이 파일
  * 3) 사이드바의 AdminSidebarLink 가 지금 주소(/operators)를 보고 "운영자 및 사찰 관리" 메뉴를 강조합니다. (#15)
- * 4) 이 파일이 임시 데이터 adminOperatorApplications(6건)를 AdminOperatorsTemplate 에 넘겨줍니다.
- *      → 묶음 부품이 신청 표와 검토 칸을 나란히 그리고, "지금 고른 신청"을 기억합니다.
+ * 4) 이 파일이 신청 목록(API, 실패하면 임시 6건)을 AdminOperatorsTemplate 에 넘겨줍니다.
+ *      → 묶음 부품이 신청 표와 검토 칸을 나란히 그립니다.
+ *    ★ 변경 (2026-12-11, #96): "지금 고른 신청"은 주소 ?application=<번호> 에 담기고, 이 파일이 그 번호로
+ *      입점 신청 단건 조회(GET /api/v1/admin/temples/approval-requests/{번호})를 해서 검토 칸에 넘깁니다.
  * 5) 브라우저 탭 제목은 metadata 로 "운영자 및 사찰 관리 | NIRVANA" 가 됩니다.
  *
  * [연결점]
@@ -54,8 +56,17 @@ import type { Metadata } from "next";
 import { AdminOperatorTabs } from "@/features/admin/components/molecules/AdminOperatorTabs";
 // 검색줄 (molecules — 파일 4, 모양만)
 import { AdminOperatorApplicationSearchBar } from "@/features/admin/components/molecules/AdminOperatorApplicationSearchBar";
-// 신청 표 + 입점 신청 검토 칸 묶음 (templates — 파일 7, 유일한 Client Component)
+// 신청 표 + 입점 신청 검토 칸 묶음 (templates — 파일 7. ★ 변경 #96: 이제 Server Component, 검토 칸만 Client)
 import { AdminOperatorsTemplate } from "@/features/admin/components/templates/AdminOperatorsTemplate";
+// ★ 변경 (API 2단계): 입점 신청 목록 API, 실패 시 임시 6건
+import {
+  adminApiDetailNotice,
+  adminApiFallbackNotice,
+} from "@/features/admin/api/admin-api-notice";
+import {
+  getAdminTempleApprovalRequest,
+  getAdminTempleApprovalRequests,
+} from "@/features/admin/api/admin-program-temple-api";
 // 임시 입점 신청 데이터 6건 (파일 2)
 import { adminOperatorApplications } from "@/features/admin/data/admin-operator-applications";
 // ★ 변경: 주소의 검색 조건 정리 + 목록 거르기 도우미
@@ -63,6 +74,7 @@ import {
   filterApplications,
   parseApplicationSearch,
 } from "@/features/admin/utils/admin-list-search";
+import { readParam } from "@/features/admin/utils/admin-search-params";
 
 // ★ 변경: 이 페이지가 받는 값 — 주소 뒤 검색 조건 (Next.js 16: Promise)
 type PageProps = Readonly<{
@@ -79,9 +91,28 @@ export const metadata: Metadata = {
 // ★ 변경: async — searchParams(Promise)를 await 로 꺼내기 위해
 export default async function AdminOperatorsPage({ searchParams }: PageProps) {
   // ★ 변경: 주소의 검색 조건 → 정리된 조건 (모르는 값은 "전체")
-  const search = parseApplicationSearch(await searchParams);
+  const params = await searchParams;
+  const search = parseApplicationSearch(params);
+  // ★ 변경 (2026-12-11, #96): 주소 ?application=<번호> = [검토]로 고른 신청 (없으면 빈 글자)
+  const requestedId = readParam(params, "application");
+  const listResult = await getAdminTempleApprovalRequests();
+  const applications = listResult.kind === "ok" ? listResult.data : adminOperatorApplications;
+  const fallbackNotice = adminApiFallbackNotice(listResult, "운영자 입점 신청");
   // ★ 변경: 조건에 맞는 것만 (조건이 없으면 전체 그대로)
-  const rows = filterApplications(adminOperatorApplications, search);
+  const rows = filterApplications(applications, search);
+  // ★ 변경 (#96): 고른 신청이 지금 보이는 목록에 있을 때만 고른 것으로 (검색으로 빠진 신청은 안 고름)
+  const selectedRow = rows.find((row) => row.id === requestedId) ?? null;
+  // ★ 변경 (#96): 서버 목록일 때만 단건 조회 API 로 최신 값을 다시 받음 (임시 목록이면 조회 안 함 → null)
+  const detail =
+    listResult.kind === "ok" && selectedRow
+      ? await getAdminTempleApprovalRequest(selectedRow.id)
+      : null;
+  // 단건 조회 성공 → 그 값 / 실패 → null(안내만) / 조회 안 함(임시 목록) → 목록의 줄 그대로
+  const selectedApplication = detail ? (detail.kind === "ok" ? detail.data : null) : selectedRow;
+  // ★ 변경 (#96): [검토] 링크에 붙일 검색 조건 (빈 값은 빼서 주소를 짧게)
+  const searchQuery = Object.fromEntries(
+    Object.entries(search).filter(([, value]) => value !== ""),
+  );
 
   return (
     // main: 본문 영역. p-8: 안쪽 여백 32px (대시보드·회원 관리와 같음)
@@ -94,12 +125,28 @@ export default async function AdminOperatorsPage({ searchParams }: PageProps) {
       {/* current="applications": 이 페이지는 [운영자 신청] 탭 → 진한 글자 + 밑줄. [등록 사찰]을 누르면 /operators/temples 로 이동 */}
       <AdminOperatorTabs current="applications" />
 
+      {fallbackNotice ? (
+        <p role="status" className="text-label-13 text-muted">
+          {fallbackNotice}
+        </p>
+      ) : null}
+
       {/* 검색줄 (★ 변경 2026-12-03: 실제로 거름) */}
       <AdminOperatorApplicationSearchBar values={search} />
 
       {/* 신청 표 + 입점 신청 검토 칸 묶음. applications 라는 이름으로 임시 데이터 6건을 넘겨줌 */}
-      {/* ★ 변경: 걸러진 목록(rows)만. key: 조건이 바뀌면 새로 그려 고른 줄을 비움 */}
-      <AdminOperatorsTemplate key={JSON.stringify(search)} applications={rows} />
+      {/* ★ 변경: 걸러진 목록(rows)만 */}
+      {/* ★ 변경 (2026-12-11, #96): 고른 신청 · 단건 조회 안내 · 검색 조건을 주소에서 받아 넘김 */}
+      {/*   예전 key={검색 조건}(조건이 바뀌면 고른 줄을 비움)은 뺌 — 이제 고른 신청이 주소에 있어서 필요 없음 */}
+      {/*   detailNotice: 단건 조회 실패 이유 안내 (#89 adminApiDetailNotice — 404 면 "…항목을 찾을 수 없습니다.") */}
+      <AdminOperatorsTemplate
+        applications={rows}
+        selectedId={selectedRow?.id ?? null}
+        selectedApplication={selectedApplication}
+        detailNotice={detail && adminApiDetailNotice(detail, "입점 신청 상세")}
+        searchQuery={searchQuery}
+        apiConnected={listResult.kind === "ok"}
+      />
     </main>
   );
 }

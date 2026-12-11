@@ -7,12 +7,17 @@
  *   - 바깥 div → <form method="get" action="/operators/temples">. 칸마다 name 을 붙여 [검색]을 누르면 주소 뒤에 ?조건=값 이 붙고,
  *     page.tsx(서버)가 utils/admin-list-search.ts 로 걸러 표에 넘깁니다. 받은 조건(values)은 칸에 다시 채웁니다.
  *   - [검색] 에 type="submit" (공용 Button 기본이 "button"), 조건이 있으면 [초기화] 링크.
- *   - 아래 본문에 "모양만" 이라고 적힌 옛 설명은 이 변경 전 기록입니다.
+ *   - ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김): 아래 본문의 "모양만" 옛 설명을 지금 동작에 맞게 고쳤습니다.
  * ─────────────────────────────────────────────────────────────
+ *
+ * ★ 변경 (2026-12-04, 새 Admin #32 — [초기화] 뒤 검색칸 맞추기):
+ *   [초기화]는 주소만 바꾸는 이동(Next.js Link)이라, 이미 화면에 있는 칸은 처음 값(defaultValue)을
+ *   다시 넣지 않아 표는 전체인데 선택칸은 예전 값으로 남았습니다. 그 상태로 [검색]하면 지운 조건이 다시 걸렸습니다.
+ *   검색 조건으로 만든 이름표(key)를 form 에 붙여, 조건이 바뀌면 검색줄을 새로 그리게 했습니다.
  *
  * [이 파일은 무엇인가]
  * - 등록된 사찰을 찾을 때 쓰는 검색줄입니다. (검색어 칸 + 선택칸 3개 + 등록 기간 + 검색 버튼)
- * - 지금은 "모양만" 만듭니다. 골라도, 눌러도 아직 표가 바뀌지 않는 것이 정상입니다.
+ * - [검색]을 누르면 주소의 검색 조건이 바뀌고 표가 걸러집니다. (지금은 임시 데이터를 거름 — API 확정 후 서버 검색으로)  ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김)
  *   실제로 표가 걸러지고 정렬되는 동작은 API가 정해진 뒤 별도 Issue 에서 만듭니다. (Issue #37 범위 밖)
  *
  * [왜 molecules 인가]
@@ -33,7 +38,7 @@
  * 1) 페이지(src/app/(admin)/operators/temples/page.tsx — 파일 7)가 요약 카드 아래에 이 부품을 놓습니다.
  * 2) 파일 1 의 목록들로 [{ value, label }] 모양의 선택지 목록을 만듭니다. (맨 앞에 "전체" 추가, 정렬은 "전체" 없음)
  * 3) 선택지 목록을 .map() 으로 <option> 들로 만들어 보여 줍니다.
- * 4) 지금은 고르거나 눌러도 결과가 바뀌지 않습니다. (모양만)
+ * 4) [검색]을 누르면 걸러진 목록이 표에 나옵니다.  ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김)
  *
  * [연결점]
  * - 가져다 쓰는 것:
@@ -108,21 +113,26 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
   const hasCondition = Object.entries(values).some(
     ([key, value]) => value !== "" && !(key === "sort" && value === "latest"),
   );
+  // ★ 변경 (2026-12-04, 새 Admin #32 — [초기화] 뒤 검색칸 맞추기): 검색 조건 전체를 글자 하나로 만든 이름표.
+  //   조건이 바뀌면(검색 · [초기화] · 뒤로 가기) 이름표가 달라져 React 가 검색줄을 새로 그림 → 칸이 주소의 조건과 같아짐
+  const formKey = JSON.stringify(values);
+
   return (
     // 흰 카드 상자 (#20 검색줄과 같은 모양)
     // 좁은 화면은 flex-wrap 으로 다음 줄. xl(1280px) 이상은 flex-nowrap 으로 Figma 처럼 한 줄
     // ★ 변경: 날짜 칸은 브라우저 기본 최소 너비가 커서, 폭을 144px 로 고정해야 1440px 에서 한 줄이 됨
     // ★ 변경: div → form. method="get": 칸 값을 주소 뒤에 붙여 같은 화면으로 이동
     <form
+      key={formKey}
       method="get"
       action="/operators/temples"
       role="search"
       aria-label="등록 사찰 검색"
-      className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-5 xl:flex-nowrap"
+      className="flex min-w-0 max-w-full flex-col gap-3 rounded-xl border border-border bg-surface p-5 sm:flex-row sm:flex-wrap sm:items-end xl:flex-nowrap"
     >
       {/* ── 검색어 칸 ── */}
       {/* min-w-0 flex-1: 남는 너비를 쓰되, 한 줄일 때는 다른 칸에 밀려 줄어들 수 있음 */}
-      <div className="flex min-w-0 flex-1 basis-40 flex-col gap-2">
+      <div className="flex min-w-0 w-full basis-full flex-col gap-2 sm:flex-1 sm:basis-40">
         {/* label: 칸 이름표 (Figma 글자 "검색"). htmlFor 와 아래 input 의 id 가 같아야 서로 연결됩니다 */}
         <label htmlFor="admin-temple-keyword" className="text-label-13 text-muted">
           검색
@@ -141,7 +151,7 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
 
       {/* ── 지역 선택칸 ── */}
       {/* ★ 변경 (Issue #38): w-36(144px) → w-28(112px). 시·도 이름이 두 글자라 좁아도 "전체"·"서울" 등이 다 보임 */}
-      <div className="flex w-28 shrink-0 flex-col gap-2">
+      <div className="flex w-full min-w-0 basis-[calc(50%-0.375rem)] flex-col gap-2 sm:w-28 sm:basis-auto sm:shrink-0">
         {/* 칸 이름표 (Figma 글자 "지역") */}
         <label htmlFor="admin-temple-region" className="text-label-13 text-muted">
           지역
@@ -160,7 +170,7 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
 
       {/* ── 운영 상태 선택칸 ── */}
       {/* ★ 변경 (Issue #38): w-40(160px) → w-32(128px). 가장 긴 선택지 "운영 중"·"비활성"도 다 보임 */}
-      <div className="flex w-32 shrink-0 flex-col gap-2">
+      <div className="flex w-full min-w-0 basis-[calc(50%-0.375rem)] flex-col gap-2 sm:w-32 sm:basis-auto sm:shrink-0">
         {/* 칸 이름표 (Figma 글자 "운영 상태") */}
         <label htmlFor="admin-temple-status" className="text-label-13 text-muted">
           운영 상태
@@ -177,7 +187,7 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
 
       {/* ── 정렬 선택칸 ── */}
       {/* ★ 변경 (Issue #38): w-40(160px) → w-32(128px). "최신 등록순"이 화살표와 겹치지 않는 폭 */}
-      <div className="flex w-32 shrink-0 flex-col gap-2">
+      <div className="flex w-full min-w-0 basis-[calc(50%-0.375rem)] flex-col gap-2 sm:w-32 sm:basis-auto sm:shrink-0">
         {/* 칸 이름표 (Figma 글자 "정렬") */}
         <label htmlFor="admin-temple-sort" className="text-label-13 text-muted">
           정렬
@@ -195,7 +205,7 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
       {/* ── 등록 기간 (시작일 ~ 종료일) ── */}
       {/* fieldset: 서로 관련된 입력칸 여러 개를 하나로 묶는 태그 (날짜 칸 2개를 "등록 기간" 하나로 묶음) */}
       {/* legend: fieldset 의 이름표. 화면 읽기 프로그램이 "등록 기간" 묶음이라고 읽어 줌 */}
-      <fieldset className="flex shrink-0 flex-col gap-2">
+      <fieldset className="flex min-w-0 w-full basis-full flex-col gap-2 sm:w-auto sm:shrink-0 sm:basis-auto">
         <legend className="mb-2 text-label-13 text-muted">등록 기간</legend>
         {/* 날짜 칸 2개와 "~" 를 가로로 나란히 (items-center: 세로 가운데 맞춤, gap-2: 사이 8px) */}
         <div className="flex items-center gap-2">
@@ -206,7 +216,7 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
             name="from"
             defaultValue={values.from}
             aria-label="등록 기간 시작일"
-            className={`${inputClassName} w-36`}
+            className={`${inputClassName} min-w-0 flex-1 basis-[7.5rem] px-2`}
           />
           {/* 두 날짜 사이의 "~" (부터 ~ 까지). aria-hidden: 화면 읽기 프로그램은 읽지 않게 함 (꾸밈 글자) */}
           <span aria-hidden="true" className="text-muted">
@@ -218,13 +228,13 @@ export function AdminTempleSearchBar({ values }: Readonly<{ values: AdminTempleS
             name="to"
             defaultValue={values.to}
             aria-label="등록 기간 종료일"
-            className={`${inputClassName} w-36`}
+            className={`${inputClassName} min-w-0 flex-1 basis-[7.5rem] px-2`}
           />
         </div>
       </fieldset>
 
       {/* ── 검색 버튼 ── */}
-      {/* 팀 Button 은 기본 type="button" 이라 눌러도 아무 일도 일어나지 않습니다 (모양만) */}
+      {/* 팀 Button 기본은 type="button" 이라 아래에서 type="submit" 을 직접 줌 → 누르면 표를 거름  ★ 변경 (2026-12-06, 옛 #77 품질 정리 옮김) */}
       {/* h-12 py-0: 다른 칸과 높이(48px)를 맞춤 */}
       {/* ★ 변경: type="submit" — 누르면 form 이 주소 이동 */}
       <Button type="submit" className="h-12 shrink-0 px-5 py-0">

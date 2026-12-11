@@ -21,6 +21,12 @@
  * - 이 부품을 부르는 곳: templates/AdminNotificationEditorTemplate.tsx
  * - 본보기: organisms/AdminNoticeEditorFields.tsx (#51)
  *
+ * ★ 변경 (2026-12-10 — PR #77 리뷰 3번): 수정 화면(lockFixedFields)에서는 알림 유형 · 발송 채널 · 사용 체크를 바꿀 수 없게 합니다.
+ *   서버의 수정(PUT)은 제목 · 내용만 받아서, 이 칸들을 바꾸고 저장하면 "저장했습니다" 가 떠도 반영되지 않았기 때문입니다.
+ *   - 알림 유형: readOnly (Tab 으로 초점은 받아 값과 안내를 읽을 수 있음)
+ *   - 발송 채널 · 사용 체크: disabled + 칸 아래에 늘 보이는 안내 글 (PR #68 리뷰: 이유는 마우스 없이도 보이게)
+ *   - 사용 여부는 목록의 [사용/사용 중지] 로 바꿉니다.
+ *
  * [Server / Client]
  * - 'use client' 는 없지만, onChange(함수)를 받아서 Client Component(묶음 부품) 안에서만 씁니다.
  * ─────────────────────────────────────────────────────────────
@@ -37,9 +43,11 @@ import {
 import SelectField from "@/shared/components/ui/SelectField";
 
 // 받는 값: values = 지금 입력값 상자 / onChange = 칸이 바뀌면 부를 함수 (Partial = 칸 일부만 넘겨도 됨)
+// ★ 변경 (2026-12-10 — PR #77 리뷰 3번): + lockFixedFields — true 면 유형 · 채널 · 사용을 바꿀 수 없음 (수정 화면). 안 넘기면 false (등록 화면)
 type AdminNotificationEditorFieldsProps = Readonly<{
   values: AdminNotificationFormValues;
   onChange: (patch: Partial<AdminNotificationFormValues>) => void;
+  lockFixedFields?: boolean;
 }>;
 
 // 글자 입력칸 공통 모양 (다른 관리자 입력칸과 같음)
@@ -52,6 +60,7 @@ const labelClassName = "text-label-13 font-bold text-ink";
 export function AdminNotificationEditorFields({
   values,
   onChange,
+  lockFixedFields = false,
 }: AdminNotificationEditorFieldsProps) {
   return (
     // 칸들을 위에서 아래로, 사이 20px
@@ -61,19 +70,25 @@ export function AdminNotificationEditorFields({
         {/* 알림 유형 (글자 입력 — DDL typeCode 목록이 없어 직접 씀, 팀 확인 필요) */}
         <label className="flex flex-col gap-2">
           <span className={labelClassName}>알림 유형</span>
+          {/* ★ 변경 (PR #77 리뷰 3번): 수정 화면에서는 readOnly + 흐린 바탕 · 안내 글과 연결(aria-describedby) */}
           <input
             id="admin-notification-type"
             value={values.typeCode}
             onChange={(event) => onChange({ typeCode: event.target.value })}
-            className={inputClassName}
+            readOnly={lockFixedFields}
+            aria-describedby={lockFixedFields ? "admin-notification-fixed-note" : undefined}
+            className={`${inputClassName} read-only:bg-subtle read-only:text-muted`}
           />
         </label>
         {/* 발송 채널 ▼ (DDL channel 3가지). "" = 아직 안 고름 */}
         <label className="flex flex-col gap-2">
           <span className={labelClassName}>발송 채널</span>
+          {/* ★ 변경 (PR #77 리뷰 3번): 수정 화면에서는 disabled (공용 SelectField 의 꺼진 모양 그대로) + 안내 글과 연결 */}
           <SelectField
             id="admin-notification-channel"
             aria-label="발송 채널"
+            disabled={lockFixedFields}
+            aria-describedby={lockFixedFields ? "admin-notification-fixed-note" : undefined}
             value={values.channel}
             onChange={(event) =>
               // 고른 글자를 채널 값(또는 "")이라고 TypeScript 에 알려 주고 위에 알림
@@ -93,6 +108,12 @@ export function AdminNotificationEditorFields({
           </SelectField>
         </label>
       </div>
+      {/* ★ 변경 (PR #77 리뷰 3번): 수정 화면에서만 — 왜 못 바꾸는지 늘 보이는 안내 (마우스 · 키보드 · 터치 모두) */}
+      {lockFixedFields ? (
+        <p id="admin-notification-fixed-note" className="-mt-3 text-label-12 text-muted">
+          알림 유형과 발송 채널은 등록한 뒤에는 바꿀 수 없습니다.
+        </p>
+      ) : null}
 
       {/* 제목: 200자까지 (DDL notificationTemplates.title VARCHAR(200)) */}
       <label className="flex flex-col gap-2">
@@ -136,15 +157,25 @@ export function AdminNotificationEditorFields({
       </div>
 
       {/* 사용 체크 (DDL active). label 로 감싸 글자를 눌러도 체크됨 */}
-      <label className="flex items-center gap-2 text-label-14 text-ink">
-        <input
-          type="checkbox"
-          checked={values.active}
-          onChange={(event) => onChange({ active: event.target.checked })}
-          className="size-4 accent-primary"
-        />
-        사용
-      </label>
+      {/* ★ 변경 (PR #77 리뷰 3번): 수정 화면에서는 disabled + 아래 안내 (사용 여부는 목록 토글 PATCH …/active 로만) */}
+      <div className="flex flex-col gap-1">
+        <label className="flex items-center gap-2 text-label-14 text-ink has-disabled:text-muted">
+          <input
+            type="checkbox"
+            checked={values.active}
+            onChange={(event) => onChange({ active: event.target.checked })}
+            disabled={lockFixedFields}
+            aria-describedby={lockFixedFields ? "admin-notification-active-note" : undefined}
+            className="size-4 accent-primary"
+          />
+          사용
+        </label>
+        {lockFixedFields ? (
+          <p id="admin-notification-active-note" className="text-label-12 text-muted">
+            사용 여부는 알림 관리 목록의 [사용] · [사용 중지] 버튼으로 바꿉니다.
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

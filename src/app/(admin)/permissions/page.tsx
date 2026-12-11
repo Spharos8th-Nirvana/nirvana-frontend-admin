@@ -38,6 +38,9 @@
 
 // 탭 제목 정보 타입
 import type { Metadata } from "next";
+import { canManageAdminAccounts } from "@/features/admin/auth/page-access";
+import { requireAdminSession } from "@/features/admin/auth/session";
+import { AdminAccessDenied } from "@/features/admin/components/organisms/AdminAccessDenied";
 // 계정 표 + 추가 칸 묶음 (유일한 Client Component)
 import { AdminPermissionsTemplate } from "@/features/admin/components/templates/AdminPermissionsTemplate";
 // 임시 계정 3명
@@ -48,16 +51,26 @@ export const metadata: Metadata = {
   title: "권한 관리",
 };
 
-// 아래 규칙 안내 (Figma 아래 메모 2줄 + 만들지 않은 칸)
+// ★ 변경 (2026-12-07 — 화면 메모 정리): 개발 · 검토용 메모(DB 표 이름 · Figma · 팀 확인 · 임시 상태)를 화면에서 빼고,
+//   관리자에게 필요한 안내만 짧게 남김. 뺀 메모는 아래 주석에 그대로 보관 (화면에는 안 보임)
+// 아래 규칙 안내 (관리자용)
 const ruleNotes = [
-  "관리자 계정은 DB admins (이메일·이름·역할 ADMIN/SUPER_ADMIN·상태 ACTIVE/INACTIVE/SUSPENDED·생성 일시). 역할 변경과 추가는 아직 화면 안에서만 바뀌고, 새로고침하면 처음 3명으로 돌아갑니다",
-  "Figma 의 운영 관리자·콘텐츠 관리자·역할 코드 SUPER/OPS/CONTENT·메뉴별 접근 권한 표·마지막 로그인 칸은 DB admins 에 없어 만들지 않았습니다. 팀 확인 필요",
-  "사찰 운영자 권한(templeRolePermissions)과 게시판 읽기·쓰기(boardPermissions)는 이 화면이 아닙니다",
-  "비밀번호는 받지 않습니다. admins.password 는 해시이고, 계정을 실제로 만드는 방법은 API 가 정해진 뒤에 연결합니다",
+  "관리자 역할은 최고 관리자와 관리자 두 가지입니다.",
+  "사찰 운영자 권한과 게시판 권한은 이 화면에서 관리하지 않습니다.",
+  "비밀번호는 이 화면에서 받지 않습니다.",
 ];
+// [화면에서 뺀 개발 메모 — 보관]
+// - 관리자 계정 = DB admins (이메일 · 이름 · 역할 ADMIN/SUPER_ADMIN · 상태 ACTIVE/INACTIVE/SUSPENDED · 생성 일시)
+// - 역할 변경 · 추가는 아직 화면 안에서만 바뀌고 새로고침하면 처음 3명으로 (API 연결 전)
+// - Figma 의 운영 관리자 · 콘텐츠 관리자 · SUPER/OPS/CONTENT · 메뉴별 권한 표 · 마지막 로그인 칸은 DB 에 없어 안 만듦 — 팀 확인 필요
+// - 사찰 운영자 권한 = templeRolePermissions, 게시판 읽기 · 쓰기 = boardPermissions
+// - admins.password 는 해시. 계정을 실제로 만드는 방법은 API 가 정해진 뒤에 연결
 
 // 이 주소의 화면. 이름 = Admin + 화면 이름 + Page
-export default function AdminPermissionsPage() {
+export default async function AdminPermissionsPage() {
+  await requireAdminSession();
+  if (!canManageAdminAccounts()) return <AdminAccessDenied />;
+
   return (
     // 본문: 여백 32px, 위에서 아래로(사이 24px) — 다른 관리자 화면과 같음
     <main className="flex flex-col gap-6 p-8">

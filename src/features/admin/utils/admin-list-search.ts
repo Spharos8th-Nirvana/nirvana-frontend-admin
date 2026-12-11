@@ -4,6 +4,8 @@
  * 화면: 관리자 목록 화면 7곳의 검색줄 → 표
  *       운영자 신청(/operators) · 등록 사찰(/operators/temples) · 프로그램(/programs)
  *       예약(/bookings) · 결제·환불(/payments) · 신고(/reports) · 공지(/notices)
+ * ★ 옮김 (2026-12-04, 새 Admin #30): 원본 저장소 #78 (커밋 c7ffd3a) 의 변경을 그대로 옮김. 주소만 /admin/system → /system
+ *       ★ 변경 (2026-12-03, 시스템 화면 주소 검색): + 시스템 관리 처리 이력(/system) — 화면 안에서만 거르던 것을 다른 화면과 같은 주소 방식으로
  * ─────────────────────────────────────────────────────────────
  *
  * [이 파일은 무엇인가]
@@ -24,6 +26,7 @@
  * [연결점]
  * - 가져다 쓰는 것: utils/admin-search-params.ts (readParam · pickParam · hasText), 각 화면 types
  * - 이 파일을 쓰는 곳: 위 7개 화면의 page.tsx 와 검색줄(molecules/*SearchBar.tsx — 모양만 import type)
+ * - ★ 변경 (2026-12-04, Admin #10): 공지 noticeSearchSuffix 추가 — 공지 목록 · 작성 · 수정 page.tsx 가 씀 (목록 복귀 때 검색 조건 유지)
  *
  * [Server / Client]
  * - 'use client' 없음. 함수만 있어 서버(page.tsx)에서 부릅니다.
@@ -48,10 +51,7 @@ import {
   adminTempleStatusLabels,
   type AdminTemple,
 } from "@/features/admin/types/admin-temple";
-import {
-  adminProgramCategoryLabels,
-  type AdminProgram,
-} from "@/features/admin/types/admin-program";
+import { parseAdminProgramCategory, type AdminProgram } from "@/features/admin/types/admin-program";
 import { adminBookingStatusLabels, type AdminBooking } from "@/features/admin/types/admin-booking";
 import {
   adminPaymentMethodLabels,
@@ -65,6 +65,11 @@ import {
   type AdminReportTarget,
 } from "@/features/admin/types/admin-report";
 import { adminNoticeStatusLabels, type AdminNotice } from "@/features/admin/types/admin-notice";
+// ★ 변경 (2026-12-03, 시스템 화면 주소 검색): 처리 이력 구분 이름표와 모양
+import {
+  adminHistoryKindLabels,
+  type AdminProcessHistory,
+} from "@/features/admin/types/admin-system-history";
 
 // 이름표 목록(Record)의 코드만 꺼내기: { PAID: "결제 완료", … } → ["PAID", …]
 const codesOf = <T extends string>(labels: Record<T, string>) => Object.keys(labels) as T[];
@@ -141,7 +146,8 @@ export function parseProgramSearch(params: AdminSearchParams) {
     keyword: readParam(params, "keyword"),
     // ADMIN_SUSPENDED = "관리자 중지" (DDL adminSuspended — 상태 코드와 따로 있는 표시)
     status: pickParam(params, "status", ["ACTIVE", "SUSPENDED", "ADMIN_SUSPENDED"] as const),
-    category: pickParam(params, "category", codesOf(adminProgramCategoryLabels)),
+    // ★ 변경 (2026-12-11, #91): 새 값 5개는 그대로, 예전 주소의 옛 값(OVERNIGHT 등)은 새 값으로, 모르는 값은 "" (전체)
+    category: parseAdminProgramCategory(readParam(params, "category")) ?? "",
   };
 }
 export function filterPrograms(rows: AdminProgram[], s: AdminProgramSearch) {
@@ -231,6 +237,19 @@ export function parseNoticeSearch(params: AdminSearchParams) {
     pinned: pickParam(params, "pinned", ["PINNED", "NOT_PINNED"] as const),
   };
 }
+
+/** 작성·수정 화면을 오갈 때 적용된 공지 검색 조건을 유지합니다. */
+// ★ 변경 (2026-12-04, Admin #10 — 목록 복귀 때 검색 조건 유지):
+//   정리된 공지 검색 조건 → 주소 뒤에 붙일 글자 "?keyword=…&status=…&pinned=…" 를 만듭니다.
+//   목록 → 작성/수정 → [취소]·위치 링크로 돌아올 때 이 글자를 붙여, 다시 검색하지 않아도 같은 목록이 보이게 합니다.
+//   parse 를 거친 값만 받으므로 상태·고정은 정해진 코드만 들어오고, 검색어는 URLSearchParams 가 주소용 글자로 바꿔 줍니다.
+export function noticeSearchSuffix(search: AdminNoticeSearch) {
+  // 빈 조건("" = 전체)은 빼고 남은 조건만 주소 조건으로 (빈 칸까지 붙이면 주소가 지저분해짐)
+  const query = new URLSearchParams(Object.entries(search).filter(([, value]) => value !== ""));
+  // 조건이 하나라도 있으면 "?…", 없으면 빈 글자 → /notices 그대로
+  return query.size ? `?${query}` : "";
+}
+
 export function filterNotices(rows: AdminNotice[], s: AdminNoticeSearch) {
   return rows.filter((row) => {
     if (s.status === "HIDDEN" && !row.hidden) return false;
@@ -241,4 +260,28 @@ export function filterNotices(rows: AdminNotice[], s: AdminNoticeSearch) {
     // 검색어: 공지 제목
     return hasText(s.keyword, row.title);
   });
+}
+
+// ───────── 시스템 관리 처리 이력 (/system) ─────────
+// ★ 변경 (2026-12-03, 시스템 화면 주소 검색)
+// 예전에는 templates/AdminSystemTemplate.tsx 안에서 useState 로 걸렀습니다. 거르는 규칙은 그대로 옮김:
+//   구분: 같은지 / 기간: 일시의 날짜가 시작일 이상·끝일 이하인지 / 대상 ID: 그 글자가 들어 있는지(대소문자 무시)
+export type AdminHistorySearch = ReturnType<typeof parseHistorySearch>;
+export function parseHistorySearch(params: AdminSearchParams) {
+  return {
+    kind: pickParam(params, "kind", codesOf(adminHistoryKindLabels)),
+    from: readDate(params, "from"),
+    to: readDate(params, "to"),
+    target: readParam(params, "target"),
+  };
+}
+export function filterHistories(rows: AdminProcessHistory[], s: AdminHistorySearch) {
+  return rows.filter(
+    (row) =>
+      (s.kind === "" || row.kind === s.kind) &&
+      // 기간: 일시 "2026.11.30 16:42" 의 날짜 부분으로
+      inRange(row.occurredAt, s.from, s.to) &&
+      // 대상 ID: bk-1042 로 찾아도 BK-1042 가 나옴
+      hasText(s.target, row.targetId),
+  );
 }

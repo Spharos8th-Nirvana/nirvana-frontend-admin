@@ -44,6 +44,10 @@ import {
 // 이 부품이 받는 값: program = 지금 고른 프로그램(없으면 null)
 type AdminProgramSchedulePanelProps = Readonly<{
   program: AdminProgram | null;
+  schedules?: AdminProgramSchedule[] | null;
+  loading?: boolean;
+  // ★ 변경 (2026-12-10 — PR #77 검사): 서버에서 회차를 못 불러왔는지 (true 면 "불러오지 못했습니다")
+  failed?: boolean;
 }>;
 
 // 표 칸 이름 (Figma 순서)
@@ -74,7 +78,13 @@ function scheduleBadge(schedule: AdminProgramSchedule) {
 }
 
 // 이름 붙여 내보내기
-export function AdminProgramSchedulePanel({ program }: AdminProgramSchedulePanelProps) {
+export function AdminProgramSchedulePanel({
+  program,
+  schedules = null,
+  loading = false,
+  failed = false,
+}: AdminProgramSchedulePanelProps) {
+  const rows = program === null ? [] : (schedules ?? program.schedules);
   return (
     // 흰 카드 상자
     <section
@@ -91,7 +101,16 @@ export function AdminProgramSchedulePanel({ program }: AdminProgramSchedulePanel
         <p className="rounded-md bg-subtle p-4 text-label-13 text-muted">
           프로그램을 고르면 회차 현황이 표시됩니다.
         </p>
-      ) : program.schedules.length === 0 ? (
+      ) : loading ? (
+        <p className="rounded-md bg-subtle p-4 text-label-13 text-muted">
+          회차를 불러오는 중입니다.
+        </p>
+      ) : failed ? (
+        // ★ 변경 (2026-12-10 — PR #77 검사): 못 불러온 것을 "회차 없음" 으로 보이지 않게 따로 안내
+        <p role="status" className="rounded-md bg-subtle p-4 text-label-13 text-error">
+          회차를 불러오지 못했습니다. 잠시 뒤 프로그램을 다시 골라 주세요.
+        </p>
+      ) : rows.length === 0 ? (
         <p className="rounded-md bg-subtle p-4 text-label-13 text-muted">등록된 회차가 없습니다.</p>
       ) : (
         // 표가 칸보다 넓으면 표만 옆으로 스크롤
@@ -109,7 +128,7 @@ export function AdminProgramSchedulePanel({ program }: AdminProgramSchedulePanel
             </thead>
             <tbody>
               {/* 회차 한 개마다 줄 하나 */}
-              {program.schedules.map((schedule) => {
+              {rows.map((schedule) => {
                 // 배지 글자·모양 정하기 (정원 마감 계산 포함)
                 const badge = scheduleBadge(schedule);
                 return (

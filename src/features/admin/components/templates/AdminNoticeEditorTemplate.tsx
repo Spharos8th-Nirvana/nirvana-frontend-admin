@@ -15,7 +15,11 @@
  * - 입력칸: 쓰는 대로 바뀜 / 이미지: 고르면 미리 보기, 대표 지정·빼기
  * - [미리보기]: 누르면 아래에 미리보기 카드가 열리고 다시 누르면 닫힘
  * - [등록]/[수정]: 빠진 칸이 있으면 빨간 글자로 알려 주고, 모두 채웠으면 "아직 저장되지 않습니다" 안내를 보여 줌
- * - [취소]: 공지 관리 목록(/notices)으로 돌아감
+ * - [취소]: 공지 관리 목록으로 돌아가며 이전 검색 조건을 유지
+ *   ★ 변경 (2026-12-04, Admin #10): 전에는 늘 "/notices"(전체 목록). 이제 페이지가 넘긴 listHref(검색 조건을 지닌 목록 주소)로 갑니다.
+ * - ★ 변경 (2026-12-05, 새 Admin #38): 입력(사진 포함)이 처음 값과 달라졌으면, 탭 닫기 · 새로고침 · [취소] · 메뉴 이동 전에
+ *   "저장하지 않은 내용이 있어요" 확인을 받음 (utils/use-unsaved-changes-warning.ts — FAQ · 알림 편집과 같은 방식).
+ *   서버 저장이 없어 [등록]/[수정]을 눌러도 경고는 남음 — 저장 API 연결 때 저장 성공 뒤 경고를 끄도록 바꿈
  *
  * [빠진 칸 검사 — DDL 규칙에 맞춤]
  * - 제목: 비면 안 됨 (DDL posts.title NOT NULL) / 내용: 비면 안 됨 (DDL posts.content NOT NULL)
@@ -64,9 +68,13 @@ import { AdminNoticeEditorFields } from "@/features/admin/components/organisms/A
 import { AdminNoticeImageField } from "@/features/admin/components/organisms/AdminNoticeImageField";
 // 미리보기 카드
 import { AdminNoticePreview } from "@/features/admin/components/organisms/AdminNoticePreview";
+// ★ 변경 (2026-12-05, 새 Admin #38): 저장하지 않고 나갈 때 경고 도우미
+import { useUnsavedChangesWarning } from "@/features/admin/utils/use-unsaved-changes-warning";
 
 // 이 부품이 받는 값: notice = 수정할 공지 (새로 쓸 때는 안 넘김)
 type AdminNoticeEditorTemplateProps = Readonly<{
+  // ★ 변경 (2026-12-04, Admin #10): [취소]가 돌아갈 목록 주소 (예 "/notices?keyword=환불", 조건이 없으면 "/notices")
+  listHref: string;
   notice?: AdminNotice;
 }>;
 
@@ -76,11 +84,12 @@ type EditorMessage = Readonly<{
   text: string;
 }>;
 
+// ★ 변경 (2026-12-07 — 화면 메모 정리): 말투만 관리자용으로 다듬음 (뺀 줄 없음)
 // 화면 아래 규칙 안내 (Figma 아래 메모를 화면용으로 나눔)
 const ruleNotes = [
   "등록과 수정이 같은 화면입니다 (수정할 때는 기존 값이 채워짐)",
-  "이미지는 본문에 함께 노출되고, 대표 이미지를 지정할 수 있음",
-  "상단 고정은 종료일이 지나면 자동으로 해제됨",
+  "사진은 본문과 함께 보이고, 대표 사진을 지정할 수 있습니다.",
+  "상단 고정은 종료일이 지나면 자동으로 해제됩니다.",
 ];
 
 // 화면 도우미: 목록 데이터의 날짜 글자("2026.12.31")를 날짜 입력칸 글자("2026-12-31")로 바꿈. 없으면 빈 글자
@@ -120,11 +129,17 @@ function createInitialValues(notice?: AdminNotice): AdminNoticeFormValues {
 }
 
 // 이름 붙여 내보내기
-export function AdminNoticeEditorTemplate({ notice }: AdminNoticeEditorTemplateProps) {
+export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEditorTemplateProps) {
   // 수정 화면인지 (notice 가 있으면 수정)
   const isEdit = notice !== undefined;
   // 입력값 상자를 기억. useState(함수): 처음 한 번만 createInitialValues 를 실행해 처음 값으로 씀
   const [values, setValues] = useState<AdminNoticeFormValues>(() => createInitialValues(notice));
+  // ★ 변경 (2026-12-05, 새 Admin #38): 처음 값을 따로 기억 (비교 기준 — 한 번 만든 뒤 바뀌지 않음)
+  const [initialValues] = useState<AdminNoticeFormValues>(() => createInitialValues(notice));
+  // ★ 변경: 칸 값(사진 목록 포함)을 글자로 바꿔 처음 값과 비교 → 하나라도 다르면 "저장하지 않은 변경 있음"
+  const hasUnsavedChanges = JSON.stringify(values) !== JSON.stringify(initialValues);
+  // ★ 변경: 변경이 있을 때만 나가기 전에 확인 (탭 닫기 · 새로고침 · [취소] · 메뉴)
+  useUnsavedChangesWarning(hasUnsavedChanges);
   // [미리보기] 카드가 열려 있는지
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   // 버튼 줄에 보여 줄 안내 글 (없으면 null)
@@ -191,7 +206,9 @@ export function AdminNoticeEditorTemplate({ notice }: AdminNoticeEditorTemplateP
     // 모두 채웠음: 저장은 아직 없다고 알림
     setMessage({
       kind: "info",
-      text: `입력을 확인했습니다. 지금은 화면만 만든 단계라 ${isEdit ? "수정" : "등록"}한 내용이 저장되지는 않습니다.`,
+      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "지금은 화면만 만든 단계라 … 저장되지는 않습니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
+      // ★ 변경 (2026-12-08 — PR #64 리뷰 반영): 저장 API 연결 전이라 실제 서비스에 반영되지 않는다는 사실을 함께 안내 (미현 님 리뷰: 운영자가 실제로 반영됐다고 오해할 수 있음)
+      text: "입력을 확인했습니다. 실제 서비스에는 아직 반영되지 않습니다.",
     });
   }
 
@@ -242,7 +259,8 @@ export function AdminNoticeEditorTemplate({ notice }: AdminNoticeEditorTemplateP
 
           {/* 취소: 목록으로. 글자색·테두리는 바깥 span 에 (링크는 색을 물려받음), 누르는 면은 Link 가 꽉 채움 */}
           <span className="rounded-md border border-border bg-white text-ink hover:bg-subtle">
-            <Link href="/notices" className="block px-4 py-2.5 text-label-13 font-bold">
+            {/* ★ 변경 (2026-12-04, Admin #10): "/notices" → listHref (같은 검색 결과의 목록으로 돌아감) */}
+            <Link href={listHref} className="block px-4 py-2.5 text-label-13 font-bold">
               취소
             </Link>
           </span>
@@ -260,7 +278,7 @@ export function AdminNoticeEditorTemplate({ notice }: AdminNoticeEditorTemplateP
       {/* 미리보기가 열려 있을 때만 */}
       {isPreviewOpen && <AdminNoticePreview values={values} />}
 
-      {/* 규칙 안내 (Figma 아래 회색 메모) */}
+      {/* 규칙 안내 (관리자용) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">
         {ruleNotes.map((note) => (
           <li key={note}>· {note}</li>

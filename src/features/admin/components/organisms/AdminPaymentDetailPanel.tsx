@@ -93,10 +93,15 @@ export function AdminPaymentDetailPanel({ payment }: AdminPaymentDetailPanelProp
               {payment.paymentNumber} · {adminTransactionTypeLabels[payment.transactionType]}
             </p>
             {/* 작은 글자: 금액 · 수단 · PG사 · 승인 일시(있을 때) */}
+            {/* ★ 변경 (2026-12-10 ④-1): 서버 목록은 승인 일시 대신 거래 시각(createdAt, 한국 시간)을 줌 → 있는 것을 보여 줌 */}
             <p className="mt-1 text-label-12 text-muted">
               {payment.amount.toLocaleString("ko-KR")}원 ·{" "}
               {adminPaymentMethodLabels[payment.method]} · {payment.pgProvider}
-              {payment.approvedAt ? ` · ${payment.approvedAt}` : ""}
+              {payment.approvedAt
+                ? ` · ${payment.approvedAt}`
+                : payment.createdAt
+                  ? ` · 거래 ${payment.createdAt}`
+                  : ""}
             </p>
             {/* 작은 글자: 예약 번호 · 거래 상태 */}
             <p className="mt-1 text-label-12 text-muted">

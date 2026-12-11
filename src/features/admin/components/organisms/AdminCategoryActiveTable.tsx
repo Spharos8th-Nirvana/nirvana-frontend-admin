@@ -47,6 +47,8 @@ type AdminCategoryActiveTableProps = Readonly<{
   categories: AdminBoardCategory[];
   editingId: string | null;
   hasOrderChanges: boolean;
+  /** API 연결 시 일괄 순서 저장 API 가 없으면 false (PR #77 리뷰) */
+  orderSaveEnabled?: boolean;
   message: CategoryMessage | null;
   // 순서 바꾸기: direction -1 = 위로, 1 = 아래로
   onMove: (id: string, direction: -1 | 1) => void;
@@ -72,11 +74,23 @@ const smallButtonClassName =
 const arrowButtonClassName =
   "size-7 rounded-md border border-border text-label-12 text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-30";
 
+// ★ 변경 (2026-12-08 — H+C-2): 꺼진 버튼에 마우스를 올리면 이유를 보여 줍니다.
+const orderSaveUnavailable = "순서를 바꾼 뒤에 눌러 주세요.";
+const moveUpUnavailable = "맨 위 항목이라 더 위로 옮길 수 없어요.";
+const moveDownUnavailable = "맨 아래 항목이라 더 아래로 옮길 수 없어요.";
+
+// ★ 변경 (2026-12-07 — 중간 폭 관리 칸 고정)
+const actionHeaderClassName =
+  "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+const actionCellClassName =
+  "sticky right-0 z-10 bg-surface px-3 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+
 // 이름 붙여 내보내기
 export function AdminCategoryActiveTable({
   categories,
   editingId,
   hasOrderChanges,
+  orderSaveEnabled = true,
   message,
   onMove,
   onStartRename,
@@ -100,27 +114,42 @@ export function AdminCategoryActiveTable({
           </h2>
           {/* 안내 한 줄 (Figma 글자를 버튼 방식에 맞게) */}
           <p className="text-label-12 text-muted">
-            {/* ★ 변경 (2026-12-03): 실제 저장처럼 읽히던 문장 → 지금은 화면 안에서만 바뀐다는 것을 분명히 */}
-            [↑][↓] 로 줄을 옮긴 뒤 [순서 저장]을 누르면 순서가 기억됩니다. 지금은 이 화면 안에서만
-            바뀌고, 사용자 화면에 반영하는 서버 저장은 관리자 로그인 뒤에 붙습니다.
+            {orderSaveEnabled
+              ? "[↑][↓]로 줄을 옮긴 뒤 [순서 저장]을 누르세요. 맨 위 줄은 [↑], 맨 아래 줄은 [↓]를 쓸 수 없어요."
+              : "[↑][↓]로 미리 볼 순서는 바꿀 수 있지만, [순서 저장]은 일괄 API가 준비될 때까지 사용할 수 없습니다. 이름 수정·보관만 서버에 반영됩니다."}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {/* 순서가 저장된 것과 다를 때만 "변경 사항 있음" 알약 (Figma) */}
           {hasOrderChanges && (
             <span className="rounded-full bg-primary px-2.5 py-0.5 text-label-12 whitespace-nowrap text-white">
               변경 사항 있음
             </span>
           )}
+          {/* ★ 변경 (2026-12-10 — PR #68 리뷰): 꺼진 [순서 저장] 이유를 마우스가 아닌 눈·키보드로도 볼 수 있게 */}
+          {!hasOrderChanges && <p className="text-label-12 text-muted">{orderSaveUnavailable}</p>}
           {/* [순서 저장]: 바뀐 것이 없으면 흐리게(disabled) */}
           <button
             type="button"
             onClick={onSaveOrder}
-            disabled={!hasOrderChanges}
+            disabled={!orderSaveEnabled || !hasOrderChanges}
+            title={
+              !orderSaveEnabled
+                ? "카테고리 순서를 한 번에 저장하는 API가 준비될 때까지 사용할 수 없습니다."
+                : !hasOrderChanges
+                  ? orderSaveUnavailable
+                  : undefined
+            }
+            aria-describedby={
+              orderSaveEnabled && !hasOrderChanges ? "admin-category-order-save-note" : undefined
+            }
             className="rounded-md bg-primary px-4 py-2 text-label-13 font-bold whitespace-nowrap text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
             순서 저장
           </button>
+          <span id="admin-category-order-save-note" className="sr-only">
+            {orderSaveUnavailable}
+          </span>
         </div>
       </div>
 
@@ -134,18 +163,22 @@ export function AdminCategoryActiveTable({
         </p>
       )}
 
-      {/* 넘치면 표만 옆으로 스크롤 */}
+      <p className="mb-2 text-label-12 text-muted md:hidden">
+        오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
+      </p>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-label-14 text-ink">
-          {/* 머리줄: 연한 배경 */}
           <thead className="bg-subtle">
             <tr>
-              {/* 칸 이름마다 th 하나. scope="col": 세로줄 제목이라는 표시 */}
               {columnTitles.map((title) => (
                 <th
                   key={title}
                   scope="col"
-                  className="px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  className={
+                    title === "관리"
+                      ? actionHeaderClassName
+                      : "px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  }
                 >
                   {title}
                 </th>
@@ -180,6 +213,7 @@ export function AdminCategoryActiveTable({
                           type="button"
                           onClick={() => onMove(category.id, -1)}
                           disabled={index === 0}
+                          title={index === 0 ? moveUpUnavailable : undefined}
                           aria-label={`${category.name} 위로`}
                           className={arrowButtonClassName}
                         >
@@ -189,6 +223,7 @@ export function AdminCategoryActiveTable({
                           type="button"
                           onClick={() => onMove(category.id, 1)}
                           disabled={index === categories.length - 1}
+                          title={index === categories.length - 1 ? moveDownUnavailable : undefined}
                           aria-label={`${category.name} 아래로`}
                           className={arrowButtonClassName}
                         >
@@ -243,8 +278,7 @@ export function AdminCategoryActiveTable({
                       {/* ★ 변경 (2026-12-03): API 목록에는 게시글 수가 없어 "-" */}
                       {category.postCount ?? "-"}
                     </td>
-                    {/* 관리: [이름 수정] [보관]. 고치는 중인 줄은 [이름 수정] 을 흐리게 */}
-                    <td className="px-3 py-3">
+                    <td className={actionCellClassName}>
                       <div className="flex gap-2">
                         <button
                           type="button"

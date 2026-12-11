@@ -7,6 +7,10 @@
  *   utils/admin-list-search.ts 의 parseNoticeSearch · filterNotices 로 정리·필터한 목록만 표에 넘기고, 조건은 검색줄 칸에 다시 채웁니다.
  *   Next.js 16 에서 searchParams 는 Promise (page.md "Handling filtering with searchParams"). 요약 카드 등 전체 숫자는 걸러지지 않은 목록 그대로.
  *   API 가 생기면 search 를 API 에 넘기고 filterNotices 만 빼면 됩니다.
+ *
+ * ★ 변경 (2026-12-04, Admin #10 — 목록 복귀 때 검색 조건 유지): 지금 검색 조건을 주소 글자(searchSuffix)로 만들어
+ *   목록 묶음에 넘깁니다. 표의 [+ 공지 작성]·[수정] 링크가 그 글자를 달고 새 탭을 열고,
+ *   작성·수정 화면의 [취소]·"공지 관리" 위치 링크가 같은 조건의 목록으로 돌아옵니다. (전에는 늘 전체 목록 /notices 로 돌아감)
  * ─────────────────────────────────────────────────────────────
  *
  * [이 파일은 무엇인가]
@@ -42,7 +46,12 @@ import { AdminNoticesTemplate } from "@/features/admin/components/templates/Admi
 // 임시 공지 8개
 import { adminNotices } from "@/features/admin/data/admin-notices";
 // ★ 변경: 주소의 검색 조건 정리 + 목록 거르기 도우미
-import { filterNotices, parseNoticeSearch } from "@/features/admin/utils/admin-list-search";
+// ★ 변경 (2026-12-04, Admin #10): + noticeSearchSuffix — 검색 조건을 주소 뒤 글자로 (작성·수정 링크에 붙임)
+import {
+  filterNotices,
+  noticeSearchSuffix,
+  parseNoticeSearch,
+} from "@/features/admin/utils/admin-list-search";
 
 // ★ 변경: 이 페이지가 받는 값 — 주소 뒤 검색 조건 (Next.js 16: Promise)
 type PageProps = Readonly<{
@@ -54,11 +63,16 @@ export const metadata: Metadata = {
   title: "공지 관리",
 };
 
-// 아래 규칙 안내 글 (Figma 회색 메모 2줄)
+// ★ 변경 (2026-12-07 — 화면 메모 정리): 개발 · 검토용 메모(DB 표 이름 · Figma · 팀 확인 · 임시 상태)를 화면에서 빼고,
+//   관리자에게 필요한 안내만 짧게 남김. 뺀 메모는 아래 주석에 그대로 보관 (화면에는 안 보임)
+// 아래 규칙 안내 (관리자용)
 const ruleNotes = [
-  "공지 작성·수정은 넓은 별도 페이지(새 탭)에서 진행 / 공지는 관리자만 작성",
-  "고정 공지는 커뮤니티 전체 목록 맨 위에도 노출 / 고정 개수 제한 여부는 팀 결정 필요",
+  "공지 작성·수정은 새 탭에서 열립니다.",
+  "고정한 공지는 커뮤니티 목록 맨 위에도 보입니다.",
 ];
+// [화면에서 뺀 개발 메모 — 보관]
+// - 공지는 관리자만 작성 (Figma 회색 메모)
+// - 고정 개수 제한 여부는 팀 결정 필요
 
 // 이 주소의 화면. 이름 = Admin + 화면 이름 + Page
 // ★ 변경: async — searchParams(Promise)를 await 로 꺼내기 위해
@@ -79,9 +93,14 @@ export default async function AdminNoticesPage({ searchParams }: PageProps) {
 
       {/* 공지 목록 (고정 버튼은 화면 안에서 동작) */}
       {/* ★ 변경: 걸러진 목록(rows)만. key: 조건이 바뀌면 새로 그려 고른 줄을 비움 */}
-      <AdminNoticesTemplate key={JSON.stringify(search)} notices={rows} />
+      {/* ★ 변경 (2026-12-04, Admin #10): searchSuffix — 지금 검색 조건 "?keyword=…" (없으면 ""). 표의 작성·수정 링크에 붙음 */}
+      <AdminNoticesTemplate
+        key={JSON.stringify(search)}
+        notices={rows}
+        searchSuffix={noticeSearchSuffix(search)}
+      />
 
-      {/* 규칙 안내 (Figma 회색 메모) */}
+      {/* 규칙 안내 (관리자용) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">
         {ruleNotes.map((note) => (
           <li key={note}>· {note}</li>

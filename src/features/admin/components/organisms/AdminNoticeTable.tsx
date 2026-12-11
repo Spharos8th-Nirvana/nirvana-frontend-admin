@@ -14,11 +14,21 @@
  * - 게시 상태 배지: 게시·예약·임시저장 = 테두리, 숨김 = 진하게 (Figma)
  * - 표 아래: 총 N건, 페이지 번호, 20개씩 (모양만)
  *
+ * [★ 변경 — 2026-12-04 좁은 화면의 관리 칸]
+ * - 폭이 768px 보다 좁으면 표가 카드보다 넓어 오른쪽 [상단 고정]·[수정]이 잘렸습니다.
+ * - 관리 칸만 오른쪽에 붙여 두고, 앞 칸은 표를 옆으로 밀어 봅니다. 넓은 화면에서는 안내 글을 숨깁니다.
+ *
+ * [★ 변경 — 2026-12-04 접근성 2번]
+ * - [수정] 링크에 aria-label 로 공지 제목을 넣어, 화면 읽기 프로그램에서 "수정"만이 아니라 어떤 공지인지 알 수 있게 했습니다.
+ *
  * [★ 변경 — 공지 작성·수정 화면 추가] 두 버튼이 이제 눌립니다
  * - [+ 공지 작성]: 눌리지 않던(disabled) 버튼 → 새 탭에서 /notices/new (공지 작성) 를 여는 링크
  * - [수정]: 눌리지 않던(disabled) 버튼 → 새 탭에서 /notices/<그 공지 id>/edit (공지 수정) 를 여는 링크
  * - 새 탭인 이유: Figma 그림 이름이 "9-1. 공지 작성·수정 (새 탭)" 이기 때문입니다. (판단 — 같은 탭에서 열지는 팀 확인 필요)
  * - 링크는 글자색을 직접 받지 못해서(팀 globals.css 의 `a { color: inherit }`), 색은 바깥 <div>/<span> 이 주고 링크는 물려받습니다.
+ *
+ * ★ 변경 (2026-12-04, Admin #10 — 목록 복귀 때 검색 조건 유지): 두 링크 주소 끝에 지금 검색 조건(searchSuffix, 예 "?keyword=환불")을 붙입니다.
+ *   작성·수정 화면이 그 조건을 받아, [취소]·위치 링크로 같은 검색 결과의 목록에 돌아오게 하려는 것입니다. 조건이 없으면 "" 라서 주소는 그대로.
  *
  * [작동 순서]
  * 1) 묶음 부품이 공지 목록(고정이 앞)과 "고정을 바꾸면 부를 함수"를 넘겨줍니다.
@@ -50,6 +60,8 @@ import SelectField from "@/shared/components/ui/SelectField";
 // 받는 값: 공지 목록 / 고정을 바꾸면 부를 함수
 type AdminNoticeTableProps = Readonly<{
   notices: AdminNotice[];
+  // ★ 변경 (2026-12-04, Admin #10): 지금 검색 조건을 주소 뒤 글자로 ("?keyword=…" 또는 "") — 작성·수정 링크에 붙임
+  searchSuffix: string;
   onTogglePin: (notice: AdminNotice) => void;
 }>;
 
@@ -66,8 +78,14 @@ const badgeNormalClassName = `${badgeBaseClassName} border border-border text-in
 const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40";
 
+// 좁은 화면에서도 오른쪽 관리 칸이 카드 안에 남도록 붙임
+const actionHeaderClassName =
+  "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+const actionCellClassName =
+  "sticky right-0 z-10 bg-surface px-3 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
+
 // 이름 붙여 내보내기
-export function AdminNoticeTable({ notices, onTogglePin }: AdminNoticeTableProps) {
+export function AdminNoticeTable({ notices, searchSuffix, onTogglePin }: AdminNoticeTableProps) {
   return (
     // 흰 카드 상자 + 영역 이름
     <section
@@ -83,8 +101,9 @@ export function AdminNoticeTable({ notices, onTogglePin }: AdminNoticeTableProps
         {/* 바깥 div 가 배경·글자색(흰색)을 주고, Link 는 색을 물려받으며 누르는 면을 꽉 채움 */}
         {/* target="_blank": 새 탭, rel="noopener noreferrer": 새 탭이 이 탭을 조종하지 못하게 하는 안전 설정 */}
         <div className="rounded-md bg-primary text-white hover:bg-primary-hover">
+          {/* ★ 변경 (2026-12-04, Admin #10): "/notices/new" 뒤에 검색 조건을 붙임 → 작성 화면의 [취소]가 같은 목록으로 돌아옴 */}
           <Link
-            href="/notices/new"
+            href={`/notices/new${searchSuffix}`}
             target="_blank"
             rel="noopener noreferrer"
             className="block px-4 py-2 text-label-13 font-bold"
@@ -94,7 +113,11 @@ export function AdminNoticeTable({ notices, onTogglePin }: AdminNoticeTableProps
         </div>
       </div>
 
-      {/* 넘치면 표만 옆으로 스크롤 */}
+      {/* 768px 미만에서만. 넓은 화면은 관리 칸이 이미 보이므로 안내를 숨김 */}
+      <p className="mb-2 text-label-12 text-muted md:hidden">
+        오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
+      </p>
+      {/* 넘치면 표만 옆으로 스크롤. 관리 칸은 위에 sticky 로 오른쪽에 남음 */}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-label-14 text-ink">
           <thead className="bg-subtle">
@@ -103,7 +126,11 @@ export function AdminNoticeTable({ notices, onTogglePin }: AdminNoticeTableProps
                 <th
                   key={title}
                   scope="col"
-                  className="px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  className={
+                    title === "관리"
+                      ? actionHeaderClassName
+                      : "px-3 py-3 text-label-13 font-bold whitespace-nowrap"
+                  }
                 >
                   {title}
                 </th>
@@ -144,8 +171,8 @@ export function AdminNoticeTable({ notices, onTogglePin }: AdminNoticeTableProps
                 </td>
                 {/* 작성일 */}
                 <td className="px-3 py-3 whitespace-nowrap tabular-nums">{notice.createdAt}</td>
-                {/* 관리 버튼 두 개 */}
-                <td className="px-3 py-3">
+                {/* 관리 버튼 두 개. 좁은 화면에서는 오른쪽에 붙어 있음 */}
+                <td className={actionCellClassName}>
                   <div className="flex gap-2">
                     {/* 고정이면 [고정 해제], 아니면 [상단 고정] — 누르면 위에 알림 */}
                     <button
@@ -158,10 +185,12 @@ export function AdminNoticeTable({ notices, onTogglePin }: AdminNoticeTableProps
                     {/* ★ 변경: 눌리지 않던 [수정] 버튼 → 새 탭에서 이 공지의 수정 화면을 여는 링크 (주소에 공지 id 가 들어감) */}
                     {/* 바깥 span 이 테두리·글자색을 주고 Link 는 물려받음 */}
                     <span className="rounded-md border border-border text-ink hover:bg-subtle">
+                      {/* ★ 변경 (2026-12-04, Admin #10): 수정 주소 뒤에 검색 조건을 붙임 → 수정 화면의 [취소]·위치 링크가 같은 목록으로 */}
                       <Link
-                        href={`/notices/${notice.id}/edit`}
+                        href={`/notices/${notice.id}/edit${searchSuffix}`}
                         target="_blank"
                         rel="noopener noreferrer"
+                        aria-label={`${notice.title} 수정`}
                         className="block px-3 py-1.5 text-label-12 whitespace-nowrap"
                       >
                         수정

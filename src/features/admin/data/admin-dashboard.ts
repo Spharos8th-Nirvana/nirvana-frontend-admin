@@ -14,8 +14,8 @@
  * - 등록 사찰: 사찰 중 폐쇄(CLOSED)가 아닌 수               (DDL temples.status)
  * - 게시 중 프로그램: 활성(ACTIVE)이고 관리자 중지가 아닌 수 (DDL programs.status, adminSuspended)
  * - 예약: 예약 전체 수                                     (DDL bookings)
- * - 결제: 거래 중 결제(PAYMENT)이고 결제 완료(PAID)인 수     (DDL paymentTransactions — 상태 코드는 임시)
- * - 처리 대기: 운영자 신청 대기(PENDING) / 입금 대기(AWAITING_DEPOSIT) / 최근 7일 자동 숨김
+ * - 결제: 거래 중 결제(PAYMENT)이고 완료(SUCCEEDED)인 수     (★ 변경 2026-12-10 ④-1: 서버 상태 값)
+ * - 처리 대기: 운영자 신청 대기(PENDING) / 입금 대기(WAITING_DEPOSIT — ★ 변경 ④-1) / 최근 7일 자동 숨김
  * - Figma "답변 대기 QnA" 는 DDL 에 QnA 표가 없어 넣지 않았습니다. (QnA 관리와 같은 판단)
  *
  * [기준일]
@@ -98,7 +98,7 @@ export const adminDashboardStats: AdminDashboardStat[] = [
   {
     label: "결제",
     value: adminPayments.filter(
-      (payment) => payment.transactionType === "PAYMENT" && payment.status === "PAID",
+      (payment) => payment.transactionType === "PAYMENT" && payment.status === "SUCCEEDED",
     ).length,
     basis: "결제 완료 건",
   },
@@ -109,16 +109,20 @@ export const adminDashboardPendingItems: AdminDashboardPendingItem[] = [
   {
     label: "사찰 운영자 신청 대기",
     count: adminOperatorApplications.filter((item) => item.status === "PENDING").length,
-    href: "/operators",
+    // ★ 변경 (2026-12-05, 새 Admin #42): [보기] → 신청 대기만 걸러진 목록 (운영자 신청 검색 조건 status)
+    href: "/operators?status=PENDING",
   },
   {
     label: "입금 대기 예약",
-    count: adminPayments.filter((payment) => payment.status === "AWAITING_DEPOSIT").length,
-    href: "/payments",
+    // ★ 변경 (2026-12-10 ④-1): 입금 대기 코드를 서버 값으로 (AWAITING_DEPOSIT → WAITING_DEPOSIT)
+    count: adminPayments.filter((payment) => payment.status === "WAITING_DEPOSIT").length,
+    // ★ 변경 (2026-12-05, 새 Admin #42): [보기] → 입금 대기만 걸러진 목록
+    href: "/payments?status=WAITING_DEPOSIT",
   },
   {
     label: "신고로 숨김된 콘텐츠 (최근 7일)",
     count: adminDashboardRecentHidden.length,
-    href: "/reports",
+    // ★ 변경 (2026-12-05, 새 Admin #42): [보기] → 숨김 상태만 걸러진 목록 (최근 7일 기간은 기준일이 임시라 상태만 거름)
+    href: "/reports?status=HIDDEN",
   },
 ];
