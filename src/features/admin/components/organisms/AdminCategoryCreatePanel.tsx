@@ -16,6 +16,7 @@
  * 1) 묶음 부품이 안내 글, 칸을 비울 때 바뀌는 key, "추가하면 부를 함수"를 넘겨줍니다.
  * 2) [추가] → form 제출 → 입력칸 글자를 꺼내 onCreate(글자)
  * 3) 추가에 성공하면 묶음 부품이 key 를 바꿔 form 이 새로 그려지고 칸이 비워집니다.
+ *    (★ 변경 2026-12-11, #94: 서버 저장 중에는 [추가]가 잠기고 "추가 중…", 실패하면 칸 글자가 남음)
  *
  * [연결점]
  * - 가져다 쓰는 것: 이름 최대 글자 수 (types/admin-community.ts)
@@ -40,6 +41,8 @@ type CategoryMessage = Readonly<{
 type AdminCategoryCreatePanelProps = Readonly<{
   message: CategoryMessage | null;
   formKey: number;
+  // ★ 변경 (2026-12-11, #94): 저장 중이면 true → [추가] 잠금 + "추가 중…"
+  isCreating: boolean;
   onCreate: (name: string) => void;
 }>;
 
@@ -47,6 +50,7 @@ type AdminCategoryCreatePanelProps = Readonly<{
 export function AdminCategoryCreatePanel({
   message,
   formKey,
+  isCreating,
   onCreate,
 }: AdminCategoryCreatePanelProps) {
   return (
@@ -88,11 +92,13 @@ export function AdminCategoryCreatePanel({
         </p>
         {/* [추가]: 오른쪽 끝. type="submit" 이라 누르면 위 form 의 onSubmit 이 불림 */}
         <div className="flex justify-end">
+          {/* ★ 변경 (#94): 저장 중에는 버튼을 잠가 두 번 추가를 막음 */}
           <button
             type="submit"
-            className="rounded-md bg-primary px-5 py-2.5 text-label-14 font-bold whitespace-nowrap text-white hover:bg-primary-hover"
+            disabled={isCreating}
+            className="rounded-md bg-primary px-5 py-2.5 text-label-14 font-bold whitespace-nowrap text-white hover:bg-primary-hover disabled:opacity-50"
           >
-            추가
+            {isCreating ? "추가 중…" : "추가"}
           </button>
         </div>
       </form>
