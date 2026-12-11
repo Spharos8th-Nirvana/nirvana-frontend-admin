@@ -52,8 +52,12 @@
  *   hover:bg-primary-hover, text-white, text-label-12, text-label-13, text-label-14, text-body-15, focus:border-primary
  *
  * [Server / Client]
- * - 이 파일에는 'use client' 가 없습니다. 이 칸 안에는 클릭에 반응하는 코드가 없기 때문입니다.
- * - 묶음 부품(파일 7, Client Component) 안에서 불리므로, 실제로는 브라우저에서도 함께 그려집니다.
+ * - 반려 사유 입력과 승인·반려 동작을 처리하는 Client Component입니다. (맨 위 "use client")
+ *
+ * [★ 변경 — 2026-12-11, #96]
+ * - detailNotice: [검토]로 고른 신청을 서버에서 단건 조회하지 못했을 때의 안내 (404 → "…항목을 찾을 수 없습니다.")
+ * - 증명서: 파일 번호(certificateMediaUuid)가 있으면 "증명서가 제출되었습니다." + 열람 불가 안내 (파일 열기는 아직 안 됨)
+ * - 검토자 이름: 서버 응답에 없어서, 없으면 "검토자 …" 를 빼고 검토일만
  * ─────────────────────────────────────────────────────────────
  */
 
@@ -77,6 +81,8 @@ import {
 // AdminOperatorApplication | null → "AdminOperatorApplication 이거나, 또는 null(없음)" 이라는 뜻
 type AdminOperatorApplicationReviewPanelProps = Readonly<{
   application: AdminOperatorApplication | null;
+  // ★ 변경 (2026-12-11, #96): 단건 조회 실패 안내 (없으면 null)
+  detailNotice: string | null;
   apiConnected: boolean;
 }>;
 
@@ -89,15 +95,15 @@ const buttonBaseClassName =
 const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink disabled:cursor-not-allowed disabled:opacity-40";
 
-// ★ 변경 (새 Admin #34): 버튼의 마우스 안내와 보조 기술 설명에 같은 이유를 사용합니다.
-// ★ 변경 (2026-12-07 — 버튼 안내 글 정리): "파일 저장소 · 관리자 API가 연결된 뒤" 는 개발 말이라 관리자용으로 바꿈
-//   (원래: 서류 열기는 파일 저장소가 연결된 뒤 사용할 수 있어요. / 승인·반려 저장은 관리자 API가 연결된 뒤 사용할 수 있어요.)
-const certificateUnavailable = "서류 열기는 준비 중이에요.";
+// ★ 변경 (2026-12-11, #96): 증명서 안내를 버튼 옆 글자로도 보여 줌 (예전: 화면 읽기 전용 "서류 열기는 준비 중이에요.")
+//   파일 열기(media 서비스)는 아직 연결 전이라 [열기] 버튼은 계속 잠금
+const certificateUnavailable = "현재 이 화면에서 증명서를 열람할 수 없습니다.";
 const reviewUnavailable = "승인·반려 저장은 준비 중이에요.";
 
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminOperatorApplicationReviewPanel } 로 가져다 씁니다.
 export function AdminOperatorApplicationReviewPanel({
   application,
+  detailNotice,
   apiConnected,
 }: AdminOperatorApplicationReviewPanelProps) {
   return (
@@ -105,6 +111,8 @@ export function AdminOperatorApplicationReviewPanel({
     // section + aria-labelledby: 아래 h2 제목을 이 영역의 이름으로 (화면 읽기 프로그램용)
     // flex flex-col gap-4: 안의 내용을 위에서 아래로, 사이 간격 16px
     <section
+      // ★ 변경 (#96): [검토] 링크가 주소 끝 #admin-operator-application-review 로 이 칸까지 내려옴
+      id="admin-operator-application-review"
       aria-labelledby="admin-operator-application-review-title"
       className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5"
     >
@@ -114,7 +122,12 @@ export function AdminOperatorApplicationReviewPanel({
       </h2>
 
       {/* 조건 ? A : B → application 이 null(안 고름)이면 A(안내), 있으면 B(신청 정보) */}
-      {application === null ? (
+      {/* ★ 변경 (#96): 단건 조회 실패면 안내 → 안 골랐으면 안내 → 골랐으면 신청 정보 */}
+      {detailNotice ? (
+        <p role="status" className="rounded-md bg-subtle p-4 text-label-13 text-muted">
+          {detailNotice}
+        </p>
+      ) : application === null ? (
         // 안내 글: 회색 상자 안에 흐린 글씨 (회원 이용 제한 칸과 같은 모양)
         <p className="rounded-md bg-subtle p-4 text-label-13 text-muted">
           목록에서 [검토]를 누르면 여기에 신청이 표시됩니다.
@@ -180,17 +193,20 @@ function ReviewDetail({ application, apiConnected }: ReviewDetailProps) {
       {/* ── 4) 증명서 파일 ── */}
       <div className="flex flex-col gap-2 border-b border-border pb-4">
         <p className="text-label-13 font-bold text-ink">증명서 파일</p>
-        {/* 조건 ? A : B → 증명서 이름이 있으면 A(이름 + [열기]), 없으면 B(안내 글) */}
-        {/* (DDL 에서 증명서 칸은 비어 있을 수 있음 — 임시 데이터 ③번 신청이 이 경우) */}
-        {application.certificateFileName ? (
-          // 파일 이름(왼쪽) + [열기](오른쪽)
-          <div className="flex items-center justify-between gap-2">
-            {/* break-all: 긴 파일 이름이 칸을 넘으면 줄바꿈 */}
-            <p className="text-label-13 break-all text-ink">{application.certificateFileName}</p>
-            {/* ★ 변경 (새 Admin #34): 파일 저장소가 연결되기 전에는 열기 버튼을 비활성화합니다. */}
-            <span id="admin-operator-certificate-unavailable" className="sr-only">
-              {certificateUnavailable}
-            </span>
+        {/* ★ 변경 (#96): 파일 번호(서버) 또는 파일 이름(임시 데이터)이 있으면 제출됨. 이름이 없으면 "증명서가 제출되었습니다." */}
+        {application.certificateMediaUuid || application.certificateFileName ? (
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-label-13 wrap-anywhere text-ink">
+                {application.certificateFileName ?? "증명서가 제출되었습니다."}
+              </p>
+              <p
+                id="admin-operator-certificate-unavailable"
+                className="mt-1 text-label-12 text-muted"
+              >
+                {certificateUnavailable}
+              </p>
+            </div>
             <button
               type="button"
               disabled
@@ -212,8 +228,9 @@ function ReviewDetail({ application, apiConnected }: ReviewDetailProps) {
       {application.reviewedAt ? (
         <p className="text-label-12 text-muted">
           {/* 예: "검토자 관리자 예시 · 검토일 2026.11.22 · 승인" */}
-          검토자 {application.reviewerName} · 검토일 {application.reviewedAt} ·{" "}
-          {adminApprovalStatusLabels[application.status]}
+          {/* ★ 변경 (#96): 서버 응답에는 검토자 이름이 없음 → 있을 때만 "검토자 …" */}
+          {application.reviewerName ? `검토자 ${application.reviewerName} · ` : null}검토일{" "}
+          {application.reviewedAt} · {adminApprovalStatusLabels[application.status]}
         </p>
       ) : (
         <p className="text-label-12 text-muted">검토자 · 검토일 (처리 후 표시)</p>

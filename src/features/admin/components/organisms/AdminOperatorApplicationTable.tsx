@@ -29,11 +29,12 @@
  *   (03_AI_RULES.md 8-7 "DDL로 데이터, Figma로 배치")
  *
  * [작동 순서]
- * 1) 묶음 부품(AdminOperatorsTemplate — 파일 7)이 신청 목록, 지금 고른 신청 번호, "고르면 부를 함수"를 넘겨줍니다.
+ * 1) 묶음 부품(AdminOperatorsTemplate — 파일 7)이 신청 목록, 지금 고른 신청 번호, 지금 검색 조건을 넘겨줍니다.
  * 2) 신청 목록을 .map() 으로 한 건씩 꺼내 표의 줄(tr)로 그립니다.
  * 3) 각 줄의 API 확인 결과·관리자 승인 값을 이름표 목록으로 한글로 바꿔 배지로 그립니다.
- * 4) [검토]를 누르면 onSelectApplication(그 신청) 을 불러 묶음 부품에 알립니다.
- * 5) 묶음 부품이 고른 번호를 바꾸면, 이 표가 다시 그려지면서 고른 줄이 칠해집니다.
+ * 4) [검토](링크)를 누르면 주소가 /operators?…검색 조건…&application=<신청 번호>#admin-operator-application-review 로 바뀝니다.
+ * 5) page.tsx 가 그 번호로 신청을 단건 조회해 다시 그리면, 이 표의 고른 줄이 칠해지고 오른쪽 칸에 신청이 나옵니다.
+ *    (★ 변경 2026-12-11, #96: 예전에는 버튼 + 화면 기억(useState) → 이제 주소에 담아 새로고침 · 주소 공유에도 그대로)
  *
  * [★ 변경 — 2026-12-07 좁은(700px) 화면의 관리 칸]
  * - 700px 화면에서 표가 카드보다 15px 넓어져 맨 오른쪽 [검토] 버튼이 2px 잘렸습니다.
@@ -53,10 +54,12 @@
  *
  * [Server / Client]
  * - 이 파일에는 'use client' 가 없습니다.
- * - 하지만 onSelectApplication 같은 "함수"를 받기 때문에, 반드시 Client Component(묶음 부품, 파일 7) 안에서만 씁니다.
- *   (서버에서 브라우저로는 함수를 넘겨줄 수 없어서, 서버 page.tsx 가 직접 부를 수 없습니다)
+ * - ★ 변경 (2026-12-11, #96): 함수(onSelectApplication)를 받지 않고 링크만 그리므로 서버에서 그려도 됩니다.
  * ─────────────────────────────────────────────────────────────
  */
+
+// ★ 변경 (#96): [검토]를 Next.js 링크로 (주소에 고른 신청을 담음)
+import Link from "next/link";
 
 // 신청 한 건의 "모양(타입)" — props 의 모양을 정할 때 씁니다. (모양만 쓰므로 import type)
 import type { AdminOperatorApplication } from "@/features/admin/types/admin-operator-application";
@@ -71,13 +74,12 @@ import SelectField from "@/shared/components/ui/SelectField";
 // 이 부품이 받는 값(props)의 모양
 // applications: 표에 보여 줄 신청 목록
 // selectedApplicationId: 지금 고른 신청 번호 (아무것도 안 골랐으면 null)
-// onSelectApplication: [검토]를 누르면 부를 함수.
-//   (application: AdminOperatorApplication) => void 는 "신청 한 건을 받아서, 무언가를 하고, 돌려주는 값은 없는 함수"라는 뜻
+// searchQuery: [검토]를 눌러도 유지할 목록 검색 조건. (★ 변경 #96 — 예전 onSelectApplication 함수 대신)
 // Readonly: 받은 값을 이 부품 안에서 함부로 바꾸지 못하게 막음 (팀 코드와 같은 방식)
 type AdminOperatorApplicationTableProps = Readonly<{
   applications: AdminOperatorApplication[];
   selectedApplicationId: string | null;
-  onSelectApplication: (application: AdminOperatorApplication) => void;
+  searchQuery: Record<string, string>;
 }>;
 
 // 표 맨 위 칸 이름들 (순서 = 화면에 보이는 순서, Figma 와 같음)
@@ -111,7 +113,7 @@ const actionCellClassName =
 export function AdminOperatorApplicationTable({
   applications,
   selectedApplicationId,
-  onSelectApplication,
+  searchQuery,
 }: AdminOperatorApplicationTableProps) {
   return (
     // 흰 카드 상자 (검색줄과 같은 모양): 테두리, 둥근 모서리, 안쪽 여백 20px
@@ -225,20 +227,21 @@ export function AdminOperatorApplicationTable({
                   <td
                     className={`${actionCellClassName} ${isSelected ? "bg-subtle" : "bg-surface"}`}
                   >
-                    {/* [검토] 버튼: 누르면 이 신청을 위(묶음 부품)에 알림 → 오른쪽 검토 칸에 이 신청이 나옴 */}
-                    {/* type="button": 눌러도 화면이 새로고침되지 않는 보통 버튼 */}
-                    {/* onClick={() => onSelectApplication(application)}: "누르면 onSelectApplication 에 이 신청을 넣어 불러라" */}
-                    {/* aria-pressed: 지금 검토 칸에 떠 있는 신청이면 "눌린 상태"라고 화면 읽기 프로그램에 알려 줌 */}
-                    <button
-                      type="button"
-                      onClick={() => onSelectApplication(application)}
-                      aria-pressed={isSelected}
-                      // ★ 변경 (2026-12-07): 화면 읽기 프로그램에 "누구의 [검토]인지" 알려 줌 (예: "templeop01 신청 검토", 임시 데이터 아이디)
+                    {/* ★ 변경 (2026-12-11, #96): [검토] = 링크. 검색 조건 + application=<번호> 를 주소에 담고 검토 칸으로 내려감 */}
+                    {/* prefetch={false}: 줄마다 미리 불러오지 않음 (누를 때만 단건 조회) · aria-current: 지금 고른 신청 */}
+                    <Link
+                      href={{
+                        pathname: "/operators",
+                        query: { ...searchQuery, application: application.id },
+                        hash: "admin-operator-application-review",
+                      }}
+                      prefetch={false}
+                      aria-current={isSelected ? "true" : undefined}
                       aria-label={`${application.operatorLoginId} 신청 검토`}
                       className={smallButtonClassName}
                     >
                       검토
-                    </button>
+                    </Link>
                   </td>
                 </tr>
               );
