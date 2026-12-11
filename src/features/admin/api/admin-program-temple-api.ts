@@ -208,7 +208,14 @@ function toProgram(item: unknown): AdminProgram | null {
   ) {
     return null;
   }
-  const templeLabel = typeof templeUuid === "string" && templeUuid ? templeUuid.slice(0, 8) : "—";
+  // ★ 변경 (2026-12-11, 관리자 API 전체 시험에서 찾음): Swagger 목록 응답(ProgramSummaryResponse)에 templeName 이 있어
+  //   사찰 이름을 먼저 씀. 이름이 없을 때만 예전처럼 사찰 번호 앞 8자리, 둘 다 없으면 "—"
+  const templeName = typeof row.templeName === "string" ? row.templeName.trim() : "";
+  const templeLabel = templeName
+    ? templeName
+    : typeof templeUuid === "string" && templeUuid
+      ? templeUuid.slice(0, 8)
+      : "—";
   return {
     id,
     name,
