@@ -87,6 +87,14 @@ export const adminNotificationStatusLabels: Record<AdminNotificationDeliveryStat
   SKIPPED: "건너뜀",
 };
 
+// ★ 변경 (2026-12-11, #102): 발송 상세 = 발송 한 줄 + 알림 유형 · 수정 시각 · 재발송 가능 여부
+export type AdminNotificationDeliveryDetail = AdminNotificationDelivery &
+  Readonly<{
+    typeCode: string | null;
+    updatedAt: string | null;
+    canResend: boolean;
+  }>;
+
 // 발송 한 줄. receiverLabel 은 수신자 UUID 일부(임시). 실제 UUID 는 화면에 그대로 두지 않습니다.
 export type AdminNotificationDelivery = Readonly<{
   // 화면용 번호 (dlv-001). 표 key
@@ -129,3 +137,19 @@ export const adminNotificationPlaceholders = [
   "{결제 금액}",
   "{입금 기한}",
 ] as const;
+
+// ★ 변경 (2026-12-11, #102): 수동 이메일 한 통 (Swagger ManualSendRequest)
+export type AdminManualEmail = { address: string; subject: string; content: string };
+
+// ★ 변경 (#102): 수동 이메일 글자 수 제한 — Swagger ManualSendRequest maxLength 와 같음 (입력칸 · 서버 검사 둘 다 씀)
+export const adminManualEmailLimits = {
+  address: 254,
+  subject: 200,
+  content: 5000,
+} as const;
+
+// ★ 변경 (2026-12-11, PR #103 리뷰): 수동 이메일 결과를 모를 때 안내 (Server Action · 화면 AdminManualEmailForm 이 함께 씀)
+//   백엔드는 메일을 먼저 보내고 이력을 저장하므로, 이력 저장만 실패하면 메일은 갔는데 발송 내역에 기록이 없을 수 있음
+//   → "발송 내역을 확인" 만으로는 부족해서, 받는 분께 도착 여부를 먼저 확인하도록 안내
+export const adminManualEmailUnknownMessage =
+  "발송 결과를 확인할 수 없습니다. 메일이 이미 도착했을 수 있고, 발송 내역에 기록이 남지 않았을 수도 있습니다. 같은 내용을 다시 보내기 전에 받는 분께 도착했는지 먼저 확인해 주세요.";
