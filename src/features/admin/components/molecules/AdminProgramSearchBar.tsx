@@ -27,7 +27,7 @@
  *
  * [값의 출처 — DDL로 데이터, Figma로 배치]
  * - 운영 상태 ▼: 전체 / 활성 / 중지 (DDL programs.status) + "관리자 중지" (DDL adminSuspended 를 거르는 선택지, 판단)
- * - 카테고리 ▼: 전체 / 숙박형 / 당일형 / 체험형 / 휴식형 (DDL programs.category)
+ * - 카테고리 ▼: 전체 / 템플스테이 / 사찰음식 / 마음챙김 / 선무도 / 그 밖의 수행 (★ 변경 2026-12-11, #91: 서버 새 값 5개)
  * - 선택지 글자는 types/admin-program.ts 의 이름표 목록에서 가져옵니다 → 표의 배지 글자와 항상 같음
  *
  * [작동 순서]
@@ -79,7 +79,7 @@ const statusOptions = [
   { value: "ADMIN_SUSPENDED", label: "관리자 중지" },
 ];
 
-// 카테고리 선택지: [전체, 숙박형, 당일형, 체험형, 휴식형]
+// ★ 변경 (#91): 카테고리 선택지 = [전체, 서버 새 값 5개의 한글 이름표]
 const categoryOptions = [
   allOption,
   ...(Object.keys(adminProgramCategoryLabels) as AdminProgramCategory[]).map((category) => ({
@@ -153,7 +153,7 @@ export function AdminProgramSearchBar({ values }: Readonly<{ values: AdminProgra
         <label htmlFor="admin-program-category" className="text-label-13 text-muted">
           카테고리
         </label>
-        {/* 처음에는 "전체". 선택지: 전체 / 숙박형 / 당일형 / 체험형 / 휴식형 */}
+        {/* 처음에는 "전체". 선택지: 전체 / 템플스테이 / 사찰음식 / 마음챙김 / 선무도 / 그 밖의 수행 (★ 변경 #91) */}
         <SelectField id="admin-program-category" name="category" defaultValue={values.category}>
           {categoryOptions.map((option) => (
             <option key={option.label} value={option.value}>

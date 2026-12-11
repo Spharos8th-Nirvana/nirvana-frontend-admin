@@ -165,7 +165,7 @@ export function AdminProgramTable({
                   {/* 사찰명. ★ 변경 (2026-11-30): 긴 이름은 칸 안에서 줄바꿈 */}
                   <td className="px-3 py-3">{program.templeName}</td>
                   <td className="px-3 py-3">
-                    {/* 카테고리 배지 (테두리만). OVERNIGHT → "숙박형" */}
+                    {/* 카테고리 배지 (테두리만). ★ 변경 (2026-12-11, #91): TEMPLE_STAY → "템플스테이" (서버 새 값 5개) */}
                     <span className={badgeNormalClassName}>
                       {adminProgramCategoryLabels[program.category]}
                     </span>

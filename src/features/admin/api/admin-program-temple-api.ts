@@ -11,12 +11,13 @@ import type {
   AdminApiFailureType,
   AdminOperatorApplication,
 } from "../types/admin-operator-application";
-import type {
-  AdminProgram,
-  AdminProgramCategory,
-  AdminProgramSchedule,
-  AdminProgramStatus,
-  AdminScheduleStatus,
+// ★ 변경 (2026-12-11, #91): 카테고리 검사를 types 의 parseAdminProgramCategory 로 (값으로 가져옴)
+import {
+  parseAdminProgramCategory,
+  type AdminProgram,
+  type AdminProgramSchedule,
+  type AdminProgramStatus,
+  type AdminScheduleStatus,
 } from "../types/admin-program";
 // ★ 변경 (2026-12-10 — PR #75 리뷰): 지역 이름 목록(adminTempleRegions)을 값으로도 가져옴 → 이름이 오면 이 목록으로 확인
 import {
@@ -176,10 +177,6 @@ function toTemple(item: unknown): AdminTemple | null {
   };
 }
 
-function isProgramCategory(value: unknown): value is AdminProgramCategory {
-  return value === "OVERNIGHT" || value === "DAY" || value === "EXPERIENCE" || value === "REST";
-}
-
 function isProgramStatus(value: unknown): value is AdminProgramStatus {
   return value === "ACTIVE" || value === "SUSPENDED";
 }
@@ -189,14 +186,16 @@ function toProgram(item: unknown): AdminProgram | null {
   const row = item as Record<string, unknown>;
   const id = row.programUuid;
   const name = row.name;
-  const category = row.category;
+  // ★ 변경 (#91): 서버 새 값 5개(TEMPLE_STAY …)를 받고, 옛 값(OVERNIGHT …)은 백엔드 이전 규칙대로 새 값으로 바꿈
+  //   예전 isProgramCategory 는 옛 값 4개만 받아, 새 값이 오면 목록 전체가 실패(임시 목록)로 보였음
+  const category = parseAdminProgramCategory(row.category);
   const status = row.status;
   const templeUuid = row.templeUuid;
   if (
     typeof id !== "string" ||
     !id ||
     typeof name !== "string" ||
-    !isProgramCategory(category) ||
+    !category ||
     !isProgramStatus(status)
   ) {
     return null;
