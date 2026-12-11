@@ -54,6 +54,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toggleNotificationTemplateActiveAction } from "@/features/admin/actions/admin-notification-actions";
 // 발송 내역 표, 템플릿 표 (organisms)
+// ★ 변경 (2026-12-11, #102): 수동 이메일 발송 칸
+import { AdminManualEmailForm } from "@/features/admin/components/organisms/AdminManualEmailForm";
 import { AdminNotificationDeliveryTable } from "@/features/admin/components/organisms/AdminNotificationDeliveryTable";
 import { AdminNotificationTemplateTable } from "@/features/admin/components/organisms/AdminNotificationTemplateTable";
 // 채널·상태 이름표(값)와 모양(type)
@@ -79,6 +81,8 @@ import SelectField from "@/shared/components/ui/SelectField";
 type AdminNotificationsTemplateProps = Readonly<{
   templates: AdminNotificationTemplate[];
   deliveries: AdminNotificationDelivery[];
+  // ★ 변경 (#102): 발송 목록이 서버 값인지 → 발송 표의 [상세] 잠금 여부
+  deliveriesConnected: boolean;
   // ★ 변경 (2026-12-04): 주소에서 읽은 템플릿 검색 조건 (page.tsx 가 잘못된 값은 버리고 정리해서 줌)
   templateSearch: AdminNotificationTemplateSearch;
   apiConnected: boolean;
@@ -111,6 +115,7 @@ const labelClassName = "text-label-13 font-bold text-ink";
 export function AdminNotificationsTemplate({
   templates,
   deliveries,
+  deliveriesConnected,
   templateSearch,
   apiConnected,
 }: AdminNotificationsTemplateProps) {
@@ -325,6 +330,8 @@ export function AdminNotificationsTemplate({
         </>
       ) : (
         <>
+          {/* ★ 변경 (#102): 발송 검색줄 위에 수동 이메일 발송 칸 ([이메일 작성]을 눌러야 펼쳐짐) */}
+          <AdminManualEmailForm />
           {/* 발송 검색줄: 상태·채널 ▼ + 기간·수신자 글자 + [검색] */}
           <form
             className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-5"
@@ -413,8 +420,13 @@ export function AdminNotificationsTemplate({
               검색
             </button>
           </form>
-          {/* 걸러진 발송 내역 표 (조회 전용) */}
-          <AdminNotificationDeliveryTable deliveries={shownDeliveries} />
+          {/* 걸러진 발송 내역 표. ★ 변경 (#102): [상세] · [재발송] 이 생겨 "조회 전용" 이 아님 */}
+          {/* key: 검색 조건이 바뀌면 표를 새로 만들어 열려 있던 상세 칸을 닫음 */}
+          <AdminNotificationDeliveryTable
+            key={JSON.stringify(deliveryQuery)}
+            deliveries={shownDeliveries}
+            apiConnected={deliveriesConnected}
+          />
         </>
       )}
     </div>

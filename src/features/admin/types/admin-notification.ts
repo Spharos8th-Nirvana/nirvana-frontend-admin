@@ -87,6 +87,14 @@ export const adminNotificationStatusLabels: Record<AdminNotificationDeliveryStat
   SKIPPED: "건너뜀",
 };
 
+// ★ 변경 (2026-12-11, #102): 발송 상세 = 발송 한 줄 + 알림 유형 · 수정 시각 · 재발송 가능 여부
+export type AdminNotificationDeliveryDetail = AdminNotificationDelivery &
+  Readonly<{
+    typeCode: string | null;
+    updatedAt: string | null;
+    canResend: boolean;
+  }>;
+
 // 발송 한 줄. receiverLabel 은 수신자 UUID 일부(임시). 실제 UUID 는 화면에 그대로 두지 않습니다.
 export type AdminNotificationDelivery = Readonly<{
   // 화면용 번호 (dlv-001). 표 key
@@ -129,3 +137,13 @@ export const adminNotificationPlaceholders = [
   "{결제 금액}",
   "{입금 기한}",
 ] as const;
+
+// ★ 변경 (2026-12-11, #102): 수동 이메일 한 통 (Swagger ManualSendRequest)
+export type AdminManualEmail = { address: string; subject: string; content: string };
+
+// ★ 변경 (#102): 수동 이메일 글자 수 제한 — Swagger ManualSendRequest maxLength 와 같음 (입력칸 · 서버 검사 둘 다 씀)
+export const adminManualEmailLimits = {
+  address: 254,
+  subject: 200,
+  content: 5000,
+} as const;
