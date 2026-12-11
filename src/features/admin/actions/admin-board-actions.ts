@@ -8,6 +8,12 @@
  * 2) 입력 검사 (화면에도 있지만 우회할 수 있어 서버에서 다시) — Swagger 규칙과 같음
  * 3) api/admin-community-api.ts 의 함수로 관리자 API 호출
  * 4) 성공 → /community/boards 다시 그리기, 실패 → 404 · 409 · 401 · 403 을 나눠 안내 (#89 httpStatus)
+ *
+ * ★ 변경 (2026-12-11, PR #105 리뷰): 권한 저장 때 "다른 관리자가 먼저 바꿨는지" 확인
+ * - 문제: A 가 작성 권한을 끈 뒤, B 가 예전 화면에서 열람만 바꿔 저장하면 B 화면에 남은 "작성 켜짐" 이 함께 저장되어 다시 켜짐
+ * - 백엔드 API 에는 버전 번호 같은 충돌 확인 값이 없어서, 화면이 처음 불러온 권한(expected)을 함께 받고
+ *   저장 직전에 최신 권한을 다시 불러와 비교 → 다르면 저장하지 않고 화면을 최신 권한으로 다시 그리게 함
+ * - 한계: "다시 불러오기" 와 "저장" 사이의 아주 짧은 순간에 다른 저장이 끼어드는 경우는 막지 못함 (백엔드 버전 값이 있어야 해결)
  * ─────────────────────────────────────────────────────────────
  */
 
@@ -20,6 +26,8 @@ import type { AdminApiResult } from "../api/admin-api";
 import {
   createAdminBoard,
   deactivateAdminBoard,
+  // ★ 변경 (PR #105 리뷰): 저장 직전 최신 권한 다시 불러오기
+  getAdminBoardPermissions,
   isBoardPermission,
   updateAdminBoard,
   updateAdminBoardPermissions,
@@ -94,9 +102,11 @@ export async function updateBoardAction(code: string, form: FormData): Promise<A
   return finish(await updateAdminBoard(code, settings), "게시판 설정을 저장하지 못했습니다.");
 }
 
+// 역할별 권한 저장. permissions = 바뀐 역할만, expected = 화면이 처음 불러온 역할 4개 권한 (★ 변경 PR #105 리뷰)
 export async function saveBoardPermissionsAction(
   code: string,
   permissions: BoardPermission[],
+  expected: BoardPermission[],
 ): Promise<AdminActionResult> {
   if (!(await getAdminSession())) return notLoggedIn("게시판 권한을 저장하지 못했습니다.");
   // 브라우저에서 온 목록을 다시 검사: 아는 역할 · 비회원 작성 금지 · 같은 역할 두 번 금지 (백엔드 규칙과 같음)
@@ -105,9 +115,30 @@ export async function saveBoardPermissionsAction(
     !Array.isArray(permissions) ||
     !permissions.length ||
     !permissions.every(isBoardPermission) ||
-    new Set(permissions.map((permission) => permission.role)).size !== permissions.length
+    new Set(permissions.map((permission) => permission.role)).size !== permissions.length ||
+    // ★ 변경 (PR #105 리뷰): 처음 불러온 권한도 같은 규칙으로 검사
+    !Array.isArray(expected) ||
+    !expected.length ||
+    !expected.every(isBoardPermission)
   ) {
     return invalid("역할별 권한을 확인해 주세요. 비회원에게는 작성 권한을 줄 수 없습니다.");
+  }
+  // ★ 변경 (PR #105 리뷰): 저장 직전에 최신 권한을 다시 불러와, 화면이 처음 본 값과 하나라도 다르면 멈춤
+  const latest = await getAdminBoardPermissions(code);
+  if (latest.kind !== "ok") return finish(latest, "게시판 권한을 저장하지 못했습니다.");
+  const changedByOther = expected.some((before) => {
+    const now = latest.data.permissions.find((entry) => entry.role === before.role);
+    return !now || now.canRead !== before.canRead || now.canWrite !== before.canWrite;
+  });
+  if (changedByOther) {
+    // 화면(폼)을 최신 권한으로 다시 그리게 함 — 관리자가 확인한 뒤 다시 저장
+    revalidatePath("/community/boards");
+    return {
+      ok: false,
+      reason: "validation",
+      message:
+        "다른 관리자가 먼저 권한을 바꿨습니다. 최신 권한을 다시 불러왔으니 확인한 뒤 다시 저장해 주세요.",
+    };
   }
   // 필요한 칸만 골라 보냄 (다른 칸이 섞여 와도 서버로 넘기지 않음)
   const changes = permissions.map(({ role, canRead, canWrite }) => ({ role, canRead, canWrite }));

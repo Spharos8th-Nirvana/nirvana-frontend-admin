@@ -6,6 +6,8 @@
  * [Client Component]
  * - 입력 · 처리 중 · 결과 안내 상태를 기억해야 해서 'use client'. 저장은 Server Action 이 서버에서 다시 검사한 뒤 API 호출
  * - 화면 쪽 입력 제한(코드 모양 · 30자 · 이름 50자 · 0~10)은 편의용이고, 진짜 검사는 서버(actions)에서 다시 합니다.
+ * - ★ 변경 (2026-12-11, PR #105 리뷰): 권한 폼은 처음 불러온 권한을 함께 보내, 서버가 "다른 관리자가 먼저 바꿨는지" 확인합니다.
+ *   바뀌었으면 저장하지 않고 안내하며, 서버가 다시 보낸 최신 권한으로 체크칸이 다시 그려집니다.
  * ─────────────────────────────────────────────────────────────
  */
 
@@ -185,7 +187,8 @@ export function AdminBoardPermissionsForm({
     if (!changes.length) {
       return { ok: false, reason: "validation", message: "변경된 권한이 없습니다." };
     }
-    return saveBoardPermissionsAction(code, changes);
+    // ★ 변경 (PR #105 리뷰): 처음 불러온 권한(permissions)도 함께 → 서버가 최신 권한과 비교
+    return saveBoardPermissionsAction(code, changes, permissions);
   }
 
   return (
@@ -195,7 +198,11 @@ export function AdminBoardPermissionsForm({
       </h2>
       <ActionForm submit={savePermissions} label="권한 저장" success="게시판 권한을 저장했습니다.">
         {permissions.map(({ role, canRead, canWrite }) => (
-          <fieldset key={role} className="flex flex-wrap gap-x-4 gap-y-2">
+          // ★ 변경 (PR #105 리뷰): key 에 값까지 넣음 → 최신 권한이 오면 체크칸을 새 값으로 다시 그림 (안내 글은 그대로 남음)
+          <fieldset
+            key={`${role}-${canRead}-${canWrite}`}
+            className="flex flex-wrap gap-x-4 gap-y-2"
+          >
             <legend className="mb-1 font-bold">{boardRoleLabels[role]}</legend>
             <label className="flex items-center gap-2">
               <input type="checkbox" name={`${role}-read`} defaultChecked={canRead} />
