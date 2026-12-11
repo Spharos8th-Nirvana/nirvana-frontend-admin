@@ -6,12 +6,14 @@
  *
  * ★ 변경 (2026-12-01, Claude — #58 작은 수정): 설명 블록에 [작동 순서]·[연결점]·[Server/Client] 를 더하고 줄마다 주석을 채움.
  * ★ 변경 (2026-12-11, #102): [상세] · 상세 칸 · [재발송] · "관리" 칸 오른쪽 고정을 더함
+ * ★ 변경 (2026-12-11, PR #103 리뷰): [재발송] → [발송 상태 재확인]. 이 API(/resend)는 다시 보내지 않고,
+ *   기존 앱 알림이 있는지 확인해 발송 이력을 성공(SUCCESS)으로 갱신하므로 버튼 · 확인 창 · 안내 글자를 동작에 맞춤
  *   (Codex 로컬 작업이 이 설명 블록을 지웠던 것을 되살리고 지금 동작에 맞게 고침)
  *
  * [이 파일은 무엇인가]
  * - 발송 한 줄을 표로 보여 주고, 줄마다 [상세]로 그 발송 건의 자세한 정보를 표 아래 칸에 엽니다.
- * - 예전: "재발송 버튼 없음 (Figma 메모: 재발송 기능은 이번 범위에서 제외)" → Swagger 에 관리자 재발송 주소가 생겨,
- *   백엔드가 허용하는 건(실패한 앱 알림)에만 상세 칸 안에 [재발송]을 둡니다.
+ * - 예전: "재발송 버튼 없음 (Figma 메모: 재발송 기능은 이번 범위에서 제외)" → Swagger 에 관리자 /resend 주소가 생겨,
+ *   백엔드가 허용하는 건(실패한 앱 알림)에만 상세 칸 안에 [발송 상태 재확인]을 둡니다.
  * - 실패·건너뜀 이 아니면 실패 원인은 "-" 입니다. 성공 시각이 없으면 "-" 입니다.
  *
  * [작동 순서]
@@ -20,13 +22,14 @@
  * 3) [상세] → Server Action(loadNotificationDeliveryAction)으로 상세를 받아 표 아래 칸에 보여 줌
  *    - 빠르게 다른 줄을 누르면 마지막에 누른 줄의 결과만 보여 줌 (requestId 로 늦게 온 옛 결과를 버림)
  *    - 임시 목록(서버 연결 실패)이면 [상세] 잠금 (임시 번호로 서버 상세를 부를 수 없어서)
- * 4) 상세 칸의 [재발송] → 확인 창 → Server Action(resendNotificationDeliveryAction)
- *    - 처리 중에는 [상세] · [닫기] · [재발송] 이 잠기고, 두 번 눌러도 한 번만 보냄 (resendInFlight)
+ * 4) 상세 칸의 [발송 상태 재확인] → 확인 창 → Server Action(resendNotificationDeliveryAction)
+ *    - 성공 → "기존 알림을 확인해 발송 이력을 성공으로 갱신했습니다."
+ *    - 처리 중에는 [상세] · [닫기] · [발송 상태 재확인] 이 잠기고, 두 번 눌러도 한 번만 보냄 (resendInFlight)
  *    - 결과(성공/실패 안내)와 서버가 돌려준 최신 상세로 칸을 다시 그림
  *
  * [연결점]
  * - 가져다 쓰는 것: 채널·상태 이름표와 발송 한 줄 · 상세의 모양 (types/admin-notification.ts),
- *   상세 · 재발송 Server Action (actions/admin-notification-actions.ts)
+ *   상세 · 발송 상태 재확인 Server Action (actions/admin-notification-actions.ts)
  * - 이 부품을 부르는 곳: templates/AdminNotificationsTemplate.tsx ("발송 내역" 탭)
  * - 본보기: organisms/AdminPaymentTable.tsx (#45 · #53 — 관리 칸 오른쪽 고정)
  *
@@ -96,16 +99,22 @@ export function AdminNotificationDeliveryTable({
   } | null>(null);
   // ★ 변경 (#102): 마지막으로 누른 [상세] 번호 (늦게 온 옛 결과를 버리려고)
   const requestId = useRef(0);
-  // 재발송이 진행 중인지 (화면이 다시 그려지기 전에 또 눌러도 막으려고 ref 로)
+  // 발송 상태 재확인이 진행 중인지 (화면이 다시 그려지기 전에 또 눌러도 막으려고 ref 로)
   const resendInFlight = useRef(false);
   const [resending, setResending] = useState(false);
   // 임시 목록이면 상세 칸을 보여 주지 않음
   const visibleSelection = apiConnected ? selection : null;
 
-  // ★ 변경 (2026-12-11, #102): [재발송] — 재발송 가능한 건만 · 처리 중이면 무시 · 확인 창(되돌릴 수 없는 발송이라)
+  // ★ 변경 (2026-12-11, #102 · PR #103 리뷰): [발송 상태 재확인] — 가능한 건만 · 처리 중이면 무시
+  //   확인 창: 발송 이력을 성공으로 바꾸는 관리자 조치라 한 번 더 확인
   async function resendDetail(detail: AdminNotificationDeliveryDetail) {
     if (!detail.canResend || resendInFlight.current) return;
-    if (!window.confirm("이 앱 알림의 재발송을 처리하시겠습니까?")) return;
+    if (
+      !window.confirm(
+        "이 앱 알림의 발송 상태를 다시 확인하시겠습니까? 기존 알림이 있으면 발송 이력을 성공으로 바꿉니다.",
+      )
+    )
+      return;
 
     resendInFlight.current = true;
     setResending(true);
@@ -117,14 +126,16 @@ export function AdminNotificationDeliveryTable({
         detail: result.data ?? detail,
         resendFeedback: {
           ok: result.ok,
-          message: result.ok ? "재발송 처리가 완료되었습니다." : result.message,
+          message: result.ok
+            ? "기존 알림을 확인해 발송 이력을 성공으로 갱신했습니다."
+            : result.message,
         },
       });
     } catch {
       setSelection({
         id: detail.id,
         detail,
-        resendFeedback: { ok: false, message: "재발송 결과를 확인하지 못했습니다." },
+        resendFeedback: { ok: false, message: "발송 상태를 재확인하지 못했습니다." },
       });
     } finally {
       resendInFlight.current = false;
@@ -132,7 +143,7 @@ export function AdminNotificationDeliveryTable({
     }
   }
 
-  // ★ 변경 (2026-12-11, #102): [상세] — 재발송 중이면 무시, 마지막에 누른 줄의 결과만 보여 줌
+  // ★ 변경 (2026-12-11, #102): [상세] — 발송 상태 재확인 중이면 무시, 마지막에 누른 줄의 결과만 보여 줌
   async function showDetail(id: string) {
     if (resendInFlight.current) return;
     const request = ++requestId.current;
@@ -250,7 +261,7 @@ export function AdminNotificationDeliveryTable({
           </tbody>
         </table>
       </div>
-      {/* ★ 변경 (#102): 고른 발송 건의 상세 칸 (불러오는 중 · 실패 안내 · 상세 + [재발송]) */}
+      {/* ★ 변경 (#102): 고른 발송 건의 상세 칸 (불러오는 중 · 실패 안내 · 상세 + [발송 상태 재확인]) */}
       {visibleSelection && (
         <section
           aria-labelledby="admin-notification-delivery-detail-title"
@@ -284,7 +295,7 @@ export function AdminNotificationDeliveryTable({
                     if (visibleSelection.detail) void resendDetail(visibleSelection.detail);
                   }}
                 >
-                  {resending ? "처리 중…" : "재발송"}
+                  {resending ? "처리 중…" : "발송 상태 재확인"}
                 </button>
               )}
               {visibleSelection.resendFeedback && (
