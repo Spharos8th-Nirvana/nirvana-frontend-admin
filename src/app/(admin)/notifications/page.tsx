@@ -67,7 +67,7 @@ export const metadata: Metadata = {
 const ruleNotes = [
   "알림 템플릿은 유형과 채널 조합마다 하나만 만들 수 있습니다.",
   "채널은 앱 알림·이메일·문자 세 가지입니다.",
-  "발송 내역은 조회만 할 수 있습니다.",
+  // ★ 변경 (2026-12-11, #102): "발송 내역은 조회만 할 수 있습니다." 삭제 — 이제 [상세] · [재발송] · 수동 이메일이 있음
 ];
 // [화면에서 뺀 개발 메모 — 보관]
 // - 템플릿 유일 규칙: DB notificationTemplates typeCode + channel
@@ -75,7 +75,6 @@ const ruleNotes = [
 // - 알림 유형 이름(예약 확정 등)은 Figma 예시. DDL 에 코드 목록 없음 — 팀 확인 필요
 // - Figma 예약 취소 줄은 웹 푸시라 그 줄만 임시로 이메일에 둠 — 팀 확인 필요
 // - QnA 답변 등록 줄은 QnA 표가 없어 만들지 않음
-// - 재발송 버튼은 Figma 메모대로 없음 (DB notificationDeliveries)
 // - 사용 중지 · 저장은 화면 안에서만 바뀌고 새로고침하면 임시 데이터로 (API 연결 전)
 
 // 이 주소의 화면
@@ -119,6 +118,8 @@ export default async function AdminNotificationsPage({ searchParams }: PageProps
         deliveries={deliveries}
         templateSearch={templateSearch}
         apiConnected={apiConnected}
+        // ★ 변경 (#102): 발송 목록이 서버 값인지 (임시 목록이면 [상세] 잠금)
+        deliveriesConnected={deliveriesResult.kind === "ok"}
       />
       {/* 규칙 안내 */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">

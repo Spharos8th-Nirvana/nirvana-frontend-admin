@@ -4,8 +4,10 @@
 import "server-only";
 
 import type {
+  AdminManualEmail,
   AdminNotificationChannel,
   AdminNotificationDelivery,
+  AdminNotificationDeliveryDetail,
   AdminNotificationDeliveryStatus,
   AdminNotificationFormValues,
   AdminNotificationTemplate,
@@ -235,19 +237,62 @@ export function getAdminNotificationDeliveries(): Promise<
   return getPagedList("/api/v1/admin/notification-deliveries", toDelivery);
 }
 
-export function getAdminNotificationDelivery(
-  deliveryUuid: string,
-): Promise<AdminApiResult<AdminNotificationDelivery>> {
-  return adminApiGet(`/api/v1/admin/notification-deliveries/${deliveryUuid}`).then((result) => {
-    if (result.kind !== "ok") return result;
-    const delivery = toDelivery(result.data);
-    if (!delivery) return { kind: "unavailable" };
-    return { kind: "ok", data: delivery };
-  });
+// ★ 변경 (2026-12-11, #102): 관리자 수동 이메일 보내기 (검사는 actions 에서 먼저)
+export function sendAdminManualEmail(email: AdminManualEmail) {
+  return adminApiPost("/api/v1/admin/notification-deliveries/manual-send", email);
 }
 
-export function resendAdminNotificationDelivery(
+// ★ 변경 (#102): 발송 번호가 UUID 모양인지 (아니면 서버에 보내지 않음)
+function isDeliveryUuid(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+}
+
+// ★ 변경 (#102): 상세 · 재발송 응답(Swagger DeliveryResponse) → 화면용 상세
+//   목록 한 줄 모양(toDelivery) + 알림 유형 · 수정 시각 · 재발송 가능 여부
+//   받은 번호가 요청한 번호와 다르면 실패 (다른 발송 건을 보여 주지 않게)
+//   재발송 가능 = 앱 알림 + 실패 + 알림 번호(notificationUuid) 있음 — 백엔드 resend 규칙과 같음
+function parseDeliveryDetail(
+  result: AdminApiResult<unknown>,
   deliveryUuid: string,
-): Promise<AdminApiResult<unknown>> {
-  return adminApiPost(`/api/v1/admin/notification-deliveries/${deliveryUuid}/resend`);
+): AdminApiResult<AdminNotificationDeliveryDetail> {
+  if (result.kind !== "ok") return result;
+  const delivery = toDelivery(result.data);
+  if (!delivery || delivery.id.toLowerCase() !== deliveryUuid.toLowerCase()) {
+    return { kind: "unavailable" };
+  }
+  const row = result.data as Record<string, unknown>;
+  return {
+    kind: "ok",
+    data: {
+      ...delivery,
+      typeCode: typeof row.typeCode === "string" ? row.typeCode : null,
+      updatedAt: formatDateTime(row.updatedAt) ?? null,
+      canResend:
+        delivery.channel === "IN_APP" &&
+        delivery.status === "FAILED" &&
+        isDeliveryUuid(row.notificationUuid),
+    },
+  };
+}
+
+// ★ 변경 (#102): 발송 상세 — 예전에는 목록 모양만 돌려주고 쓰는 화면이 없었음
+export async function getAdminNotificationDelivery(
+  deliveryUuid: string,
+): Promise<AdminApiResult<AdminNotificationDeliveryDetail>> {
+  if (!isDeliveryUuid(deliveryUuid)) return { kind: "unavailable" };
+  const result = await adminApiGet(
+    `/api/v1/admin/notification-deliveries/${encodeURIComponent(deliveryUuid)}`,
+  );
+  return parseDeliveryDetail(result, deliveryUuid);
+}
+
+// ★ 변경 (#102): 재발송 — 결과를 상세 모양으로 받아 화면이 바로 바뀐 상태를 보여 줌
+export async function resendAdminNotificationDelivery(
+  deliveryUuid: string,
+): Promise<AdminApiResult<AdminNotificationDeliveryDetail>> {
+  if (!isDeliveryUuid(deliveryUuid)) return { kind: "unavailable" };
+  const result = await adminApiPost(
+    `/api/v1/admin/notification-deliveries/${encodeURIComponent(deliveryUuid)}/resend`,
+  );
+  return parseDeliveryDetail(result, deliveryUuid);
 }

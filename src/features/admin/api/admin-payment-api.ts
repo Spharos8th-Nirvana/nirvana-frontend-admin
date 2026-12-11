@@ -43,6 +43,8 @@ import {
 } from "../types/admin-payment";
 // 주소에서 정리한 결제 검색 조건 모양
 import type { AdminPaymentSearch } from "../utils/admin-list-search";
+// ★ 변경 (2026-12-11, #106): 거래 시각 → 한국 시간. 이 파일 안에 있던 코드를 환불 상세와 함께 쓰려고 utils 로 옮김 (내용 같음)
+import { formatPaymentSeoulDateTime } from "../utils/admin-payment-date-time";
 // 로그인 토큰을 붙여 관리자 API 를 부르는 공통 함수 + 결과 모양
 import { adminApiGet, type AdminApiResult } from "./admin-api";
 
@@ -61,39 +63,6 @@ function isCode<T extends string>(labels: Record<T, string>, value: unknown): va
   return typeof value === "string" && Object.hasOwn(labels, value);
 }
 
-// 거래 시각(Swagger date-time) → 한국 시간 "2026.12.10 14:40"
-// 결제 서비스는 UTC로 실행되고 createdAt을 LocalDateTime으로 직렬화해 오프셋이 생략될 수 있습니다.
-const SEOUL_DATE_TIME = new Intl.DateTimeFormat("ko-KR", {
-  timeZone: "Asia/Seoul",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-const HAS_OFFSET = /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
-const UTC_DATE_TIME_WITHOUT_OFFSET = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
-const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-function formatSeoulDateTime(value: unknown): string | undefined {
-  if (typeof value !== "string" || !value) return undefined;
-  const dateOnly = PLAIN_DATE.exec(value);
-  if (dateOnly) {
-    return `${dateOnly[1]}.${dateOnly[2]}.${dateOnly[3]}`;
-  }
-  const timestamp = UTC_DATE_TIME_WITHOUT_OFFSET.test(value)
-    ? `${value.replace(" ", "T")}Z`
-    : value;
-  if (!HAS_OFFSET.test(timestamp)) return undefined;
-  const parsed = new Date(timestamp);
-  if (Number.isNaN(parsed.getTime())) return undefined;
-  const parts = SEOUL_DATE_TIME.formatToParts(parsed);
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((p) => p.type === type)?.value ?? "";
-  return `${part("year")}.${part("month")}.${part("day")} ${part("hour")}:${part("minute")}`;
-}
-
 // 서버 한 줄 → 화면 한 줄. 꼭 필요한 칸이 없거나 값이 모르는 코드면 null (그 줄만 건너뜀)
 function toPayment(item: unknown): AdminPayment | null {
   if (!item || typeof item !== "object") return null;
@@ -110,7 +79,7 @@ function toPayment(item: unknown): AdminPayment | null {
   ) {
     return null;
   }
-  const createdAt = formatSeoulDateTime(row.createdAt);
+  const createdAt = formatPaymentSeoulDateTime(row.createdAt);
   return {
     id: row.transactionUuid,
     // 주문 번호가 없으면 거래 번호 앞 8자리로 대신 보여 줌

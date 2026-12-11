@@ -23,11 +23,14 @@ import {
 import {
   adminTempleRegions,
   type AdminTemple,
+  // ★ 변경 (2026-12-11, #98): 사찰 상세 모양
+  type AdminTempleDetail,
   type AdminTempleRegion,
   type AdminTempleStatus,
 } from "../types/admin-temple";
 // ★ 변경 (2026-12-10 — PR #77 정리, develop 합치기): #75 의 가져오기 + #77 의 adminApiPost (승인 · 반려) 를 함께 남김
-import { adminApiGet, adminApiPost, type AdminApiResult } from "./admin-api";
+// ★ 변경 (#98): 사찰 운영 중지(PATCH)를 위해 adminApiPatch 도 가져옴
+import { adminApiGet, adminApiPatch, adminApiPost, type AdminApiResult } from "./admin-api";
 
 const LIST_QUERY = "page=0&size=100";
 const SCHEDULE_LIST_QUERY = "page=0&size=100";
@@ -208,7 +211,14 @@ function toProgram(item: unknown): AdminProgram | null {
   ) {
     return null;
   }
-  const templeLabel = typeof templeUuid === "string" && templeUuid ? templeUuid.slice(0, 8) : "—";
+  // ★ 변경 (2026-12-11, 관리자 API 전체 시험에서 찾음): Swagger 목록 응답(ProgramSummaryResponse)에 templeName 이 있어
+  //   사찰 이름을 먼저 씀. 이름이 없을 때만 예전처럼 사찰 번호 앞 8자리, 둘 다 없으면 "—"
+  const templeName = typeof row.templeName === "string" ? row.templeName.trim() : "";
+  const templeLabel = templeName
+    ? templeName
+    : typeof templeUuid === "string" && templeUuid
+      ? templeUuid.slice(0, 8)
+      : "—";
   return {
     id,
     name,
@@ -241,6 +251,16 @@ export function getAdminTempleApprovalRequests(): Promise<
 
 export function getAdminTemples(): Promise<AdminApiResult<AdminTemple[]>> {
   return getPagedList("/api/v1/admin/temples", toTemple);
+}
+
+// ★ 변경 (2026-12-11, #98): 관리자 사찰 운영 중지 — PATCH /api/v1/admin/temples/{templeUuid}/status
+//   Swagger AdminChangeTempleStatusRequest: status · reason 둘 다 필수, reason 255자까지
+//   이번에는 "중지"(INACTIVE)만 보냄. 로그인 · 번호 · 사유 검사는 actions/admin-temple-actions.ts 가 먼저 함
+export function suspendAdminTemple(templeUuid: string, reason: string) {
+  return adminApiPatch(`/api/v1/admin/temples/${encodeURIComponent(templeUuid)}/status`, {
+    status: "INACTIVE",
+    reason,
+  });
 }
 
 export function getAdminPrograms(): Promise<AdminApiResult<AdminProgram[]>> {
@@ -344,13 +364,54 @@ export function rejectAdminTempleApprovalRequest(
   }).then(parseApprovalResult);
 }
 
-export function getAdminTempleDetail(templeUuid: string): Promise<AdminApiResult<AdminTemple>> {
-  return adminApiGet(`/api/v1/admin/temples/${templeUuid}`).then((result) => {
-    if (result.kind !== "ok") return result;
-    const temple = toTemple(result.data);
-    if (!temple) return { kind: "unavailable" };
-    return { kind: "ok", data: temple };
-  });
+// ★ 변경 (#98): 글자 칸을 앞뒤 빈칸을 지워 읽음 (빈 글자 · 글자 아님 → 없음)
+function optionalTempleText(value: unknown): string | undefined {
+  return typeof value === "string" ? value.trim() || undefined : undefined;
+}
+
+// ★ 변경 (2026-12-11, #98): 사찰 상세 — GET /api/v1/admin/temples/{templeUuid} (Swagger TempleDetailResponse)
+//   예전: 목록 한 줄 모양(AdminTemple)만 돌려줬고 쓰는 화면도 없었음
+//   지금: 주소 · 우편번호 · 연락처 · 시설 · 소개 · 최대 동시 수용 인원 · 등록/수정 시각(한국 시간)까지
+//   번호가 UUID 모양이 아니면 서버에 보내지 않고 실패 · 받은 번호가 요청 번호와 다르면 실패
+//   실패 이유(404 등)는 #89 의 httpStatus 로 넘어가 화면이 adminApiDetailNotice 로 안내
+export async function getAdminTempleDetail(
+  templeUuid: string,
+): Promise<AdminApiResult<AdminTempleDetail>> {
+  if (!isAdminTempleUuid(templeUuid)) return { kind: "unavailable" };
+
+  const result = await adminApiGet(`/api/v1/admin/temples/${encodeURIComponent(templeUuid)}`);
+  if (result.kind !== "ok") return result;
+  // 이름 · 지역 · 상태 검사는 목록과 같은 toTemple 로 (모양이 틀리면 실패)
+  const temple = toTemple(result.data);
+  if (!temple || temple.id.toLowerCase() !== templeUuid.toLowerCase()) {
+    return { kind: "unavailable" };
+  }
+
+  const row = result.data as Record<string, unknown>;
+  return {
+    kind: "ok",
+    data: {
+      id: temple.id,
+      name: temple.name,
+      region: temple.region,
+      status: temple.status,
+      // 주소 = 기본 주소 + 상세 주소 (없는 쪽은 빼고 한 칸 띄워 이음)
+      address: [optionalTempleText(row.address), optionalTempleText(row.addressDetail)]
+        .filter(Boolean)
+        .join(" "),
+      postalCode: optionalTempleText(row.postalCode),
+      contactNumber: optionalTempleText(row.contactNumber),
+      facilities: optionalTempleText(row.facilities),
+      introduction: optionalTempleText(row.introduction),
+      maxConcurrentCapacity:
+        typeof row.maxConcurrentCapacity === "number" &&
+        Number.isSafeInteger(row.maxConcurrentCapacity)
+          ? row.maxConcurrentCapacity
+          : undefined,
+      createdAt: formatSeoulDateTime(row.createdAt),
+      updatedAt: formatSeoulDateTime(row.updatedAt),
+    },
+  };
 }
 
 export function getAdminProgramDetail(programUuid: string): Promise<AdminApiResult<AdminProgram>> {

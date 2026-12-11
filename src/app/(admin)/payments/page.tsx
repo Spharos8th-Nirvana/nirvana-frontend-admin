@@ -17,6 +17,11 @@
  * ★ 변경 (2026-12-10 — 관리자 API 연결 4-2, Issue #86): 맨 아래 "확인이 필요한 환불" 표 (실패 · 확인 필요 환불의 재확인 · 재시도)
  *   - 거래 목록과 환불 목록을 Promise.all 로 동시에 불러옴 (팀 규칙 06 6.8 — 따로 기다리지 않음)
  *   - 환불 목록을 못 받으면 표 대신 공용 안내 문장 (임시 데이터는 없음 — 실제 돈과 관련된 목록이라 가짜를 보여 주지 않음)
+ *
+ * ★ 변경 (2026-12-11 — 환불 상세, Issue #106): 주소에 ?refund=<환불 번호> 가 있으면 "환불 상세" 칸을 환불 표 아래에 띄웁니다.
+ *   - 표의 [상세] 링크가 이 주소를 만듦 (검색 조건은 그대로 붙여 둠)
+ *   - 상세 API 는 기다리지 않고 약속(Promise)째 넘기고, Suspense 가 "불러오는 중" 을 대신 보여 줌 (목록은 먼저 보임)
+ *   - [상세 닫기] 는 ?refund= 만 뺀 주소 (검색 조건 유지)
  * ─────────────────────────────────────────────────────────────
  *
  * [이 파일은 무엇인가]
@@ -47,6 +52,8 @@
 
 // 탭 제목 정보 타입
 import type { Metadata } from "next";
+// ★ 변경 (#106): 환불 상세만 나중에 채우는 칸 ("불러오는 중" 대신 보여 주기)
+import { Suspense } from "react";
 // 요약 카드 4장
 import { AdminPaymentSummaryCards } from "@/features/admin/components/organisms/AdminPaymentSummaryCards";
 // 검색줄 (★ 변경 2026-12-03: 실제로 거름)
@@ -57,12 +64,17 @@ import { AdminPaymentsTemplate } from "@/features/admin/components/templates/Adm
 import { getAdminPayments } from "@/features/admin/api/admin-payment-api";
 import { adminApiFallbackNotice } from "@/features/admin/api/admin-api-notice";
 // ★ 변경 (4-2): 확인이 필요한 환불 목록 (서버 전용) + 그 표 (재확인 · 재시도 — Client Component)
-import { getAdminRefundIssues } from "@/features/admin/api/admin-refund-api";
+// ★ 변경 (#106): + getAdminRefundDetail (환불 한 건 상세)
+import { getAdminRefundDetail, getAdminRefundIssues } from "@/features/admin/api/admin-refund-api";
 import { AdminRefundRecoveryTable } from "@/features/admin/components/organisms/AdminRefundRecoveryTable";
+// ★ 변경 (#106): 환불 상세 칸 (서버 부품)
+import { AdminRefundDetailPanel } from "@/features/admin/components/organisms/AdminRefundDetailPanel";
 // 임시 거래 8건 (★ 변경 ④-1: 서버 목록을 못 받았을 때만 씀)
 import { adminPayments } from "@/features/admin/data/admin-payments";
 // ★ 변경: 주소의 검색 조건 정리 + 목록 거르기 도우미
 import { filterPayments, parsePaymentSearch } from "@/features/admin/utils/admin-list-search";
+// ★ 변경 (#106): 주소의 값 하나 꺼내기 (?refund=)
+import { readParam } from "@/features/admin/utils/admin-search-params";
 
 // ★ 변경: 이 페이지가 받는 값 — 주소 뒤 검색 조건 (Next.js 16: Promise)
 type PageProps = Readonly<{
@@ -78,7 +90,15 @@ export const metadata: Metadata = {
 // ★ 변경: async — searchParams(Promise)를 await 로 꺼내기 위해
 export default async function AdminPaymentsPage({ searchParams }: PageProps) {
   // ★ 변경: 주소의 검색 조건 → 정리된 조건 (모르는 값은 "전체")
-  const search = parsePaymentSearch(await searchParams);
+  const params = await searchParams;
+  const search = parsePaymentSearch(params);
+  // ★ 변경 (#106): 값이 있는 검색 조건만 → [상세] · [상세 닫기] 주소에 그대로 붙여 검색 조건 유지
+  const searchQuery = Object.fromEntries(Object.entries(search).filter(([, value]) => value));
+  const searchSuffix = new URLSearchParams(searchQuery).toString();
+  // ★ 변경 (#106): 고른 환불 번호 (소문자로 맞춤 — 표의 "고른 줄" 표시와 비교용)
+  const selectedRefundId = readParam(params, "refund").toLowerCase();
+  // ★ 변경 (#106): 기다리지 않고 약속(Promise)째 — 아래 Suspense 안의 상세 칸이 기다림 (번호 모양은 api 파일이 검사)
+  const detail = selectedRefundId ? getAdminRefundDetail(selectedRefundId) : null;
   // ★ 변경 (④-1): 서버 거래 목록을 먼저 받음 (검색 조건을 함께 넘김)
   // ★ 변경 (4-2): 거래 목록과 확인이 필요한 환불 목록을 동시에 (Promise.all)
   const [result, refundResult] = await Promise.all([
@@ -137,7 +157,11 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps) {
 
       {/* ★ 변경 (4-2): 확인이 필요한 환불 — 받았으면 표, 못 받았으면 공용 안내 (가짜 목록 없음) */}
       {refundResult.kind === "ok" ? (
-        <AdminRefundRecoveryTable refunds={refundResult.data.refunds} />
+        <AdminRefundRecoveryTable
+          refunds={refundResult.data.refunds}
+          selectedRefundId={selectedRefundId}
+          searchQuery={searchQuery}
+        />
       ) : (
         <p role="status" className="text-label-13 text-muted">
           {adminApiFallbackNotice(refundResult, "확인이 필요한 환불")?.replace(
@@ -145,6 +169,22 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps) {
             "",
           )}
         </p>
+      )}
+      {/* ★ 변경 (#106): 환불 상세 칸 — key 로 번호가 바뀔 때마다 "불러오는 중" 부터 다시 보여 줌 */}
+      {detail && (
+        <Suspense
+          key={selectedRefundId}
+          fallback={
+            <p id="refund-detail" role="status" className="scroll-mt-24 text-label-13 text-muted">
+              환불 상세를 불러오는 중입니다.
+            </p>
+          }
+        >
+          <AdminRefundDetailPanel
+            detail={detail}
+            closeHref={`/payments${searchSuffix ? `?${searchSuffix}` : ""}#admin-refund-recovery-title`}
+          />
+        </Suspense>
       )}
     </main>
   );
