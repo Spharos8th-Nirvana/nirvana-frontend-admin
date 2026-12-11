@@ -7,6 +7,12 @@
  *   utils/admin-list-search.ts 의 parsePaymentSearch · filterPayments 로 정리·필터한 목록만 표에 넘기고, 조건은 검색줄 칸에 다시 채웁니다.
  *   Next.js 16 에서 searchParams 는 Promise (page.md "Handling filtering with searchParams"). 요약 카드 등 전체 숫자는 걸러지지 않은 목록 그대로.
  *   API 가 생기면 search 를 API 에 넘기고 filterPayments 만 빼면 됩니다.
+ *
+ * ★ 변경 (2026-12-10 — 관리자 API 연결 ④-1, 상태 값은 서버 것 그대로 = A안): 서버 거래 목록을 먼저 받습니다.
+ *   - 검색 조건을 서버(GET /api/v1/admin/payments)에 넘깁니다. 번호 검색은 서버가 처리하고, 나머지 조건은 받은 목록에도 적용합니다.
+ *   - 요약 카드는 서버 목록이면 "불러온 목록(검색 조건 적용, 최대 100건)" 으로 세고, 그 기준을 카드 아래에 적습니다.
+ *   - 실패하면(401 · 403 · 그 밖) 예전처럼 임시 거래 8건 + 공용 안내 문장(adminApiFallbackNotice — 다른 화면과 같은 문장).
+ *   - 모양이 다른 줄은 api 파일에서 건너뛰고, 건너뛴 수를 안내합니다.
  * ─────────────────────────────────────────────────────────────
  *
  * [이 파일은 무엇인가]
@@ -43,7 +49,10 @@ import { AdminPaymentSummaryCards } from "@/features/admin/components/organisms/
 import { AdminPaymentSearchBar } from "@/features/admin/components/molecules/AdminPaymentSearchBar";
 // 내역 표 + 거래 상세 묶음 (유일한 Client Component)
 import { AdminPaymentsTemplate } from "@/features/admin/components/templates/AdminPaymentsTemplate";
-// 임시 거래 8건
+// ★ 변경 (④-1): 서버 거래 목록을 받는 서버 전용 함수 + 실패 때 공용 안내 문장
+import { getAdminPayments } from "@/features/admin/api/admin-payment-api";
+import { adminApiFallbackNotice } from "@/features/admin/api/admin-api-notice";
+// 임시 거래 8건 (★ 변경 ④-1: 서버 목록을 못 받았을 때만 씀)
 import { adminPayments } from "@/features/admin/data/admin-payments";
 // ★ 변경: 주소의 검색 조건 정리 + 목록 거르기 도우미
 import { filterPayments, parsePaymentSearch } from "@/features/admin/utils/admin-list-search";
@@ -63,8 +72,22 @@ export const metadata: Metadata = {
 export default async function AdminPaymentsPage({ searchParams }: PageProps) {
   // ★ 변경: 주소의 검색 조건 → 정리된 조건 (모르는 값은 "전체")
   const search = parsePaymentSearch(await searchParams);
-  // ★ 변경: 조건에 맞는 것만 (조건이 없으면 전체 그대로)
-  const rows = filterPayments(adminPayments, search);
+  // ★ 변경 (④-1): 서버 거래 목록을 먼저 받음 (검색 조건을 함께 넘김)
+  const result = await getAdminPayments(search);
+  const serverPayments = result.kind === "ok" ? result.data.payments : null;
+  // 서버는 화면에 표시하지 않는 예약·거래 UUID로도 검색하므로 번호 조건을 다시 적용하지 않습니다.
+  const rows = serverPayments
+    ? filterPayments(serverPayments, { ...search, number: "" })
+    : filterPayments(adminPayments, search);
+  // ★ 변경 (④-1): 요약 카드 기준 — 서버 목록이면 불러온 목록(검색 조건 적용), 아니면 예전처럼 임시 전체
+  const cardPayments = serverPayments ? rows : adminPayments;
+  // ★ 변경 (④-1): 실패 안내 (공용 함수 — 401 · 403 · 그 밖 문장이 다른 화면과 같음)
+  const fallbackNotice = adminApiFallbackNotice(result, "결제·환불");
+  // ★ 변경 (④-1): 서버 목록 중 모양이 달라 건너뛴 줄 안내 (없으면 null)
+  const skippedNotice =
+    result.kind === "ok" && result.data.skipped > 0
+      ? `서버 거래 ${result.data.skipped}건은 형식이 달라 표에서 뺐습니다.`
+      : null;
 
   return (
     // 본문: 여백 32px, 위에서 아래로(사이 24px)
@@ -72,8 +95,27 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps) {
       {/* 페이지 큰 제목 (Figma 글자 "결제·환불") */}
       <h1 className="text-display-30 font-bold text-ink">결제·환불</h1>
 
-      {/* 요약 카드 4장 (임시 데이터에서 셈) */}
-      <AdminPaymentSummaryCards payments={adminPayments} />
+      {/* ★ 변경 (④-1): 서버 목록을 못 받았거나 건너뛴 줄이 있을 때만 안내 (다른 화면과 같은 글자 모양) */}
+      {fallbackNotice ? (
+        <p role="status" className="text-label-13 text-muted">
+          {fallbackNotice}
+        </p>
+      ) : null}
+      {skippedNotice ? (
+        <p role="status" className="text-label-13 text-muted">
+          {skippedNotice}
+        </p>
+      ) : null}
+
+      {/* 요약 카드 4장 (★ 변경 ④-1: 서버 목록이면 불러온 목록에서, 아니면 임시 데이터에서 셈) */}
+      <div className="flex flex-col gap-2">
+        <AdminPaymentSummaryCards payments={cardPayments} />
+        {serverPayments ? (
+          <p className="text-label-12 text-muted">
+            요약은 지금 불러온 거래(검색 조건 적용, 최대 100건) 기준입니다.
+          </p>
+        ) : null}
+      </div>
 
       {/* 검색줄 (★ 변경 2026-12-03: 실제로 거름) */}
       <AdminPaymentSearchBar values={search} />

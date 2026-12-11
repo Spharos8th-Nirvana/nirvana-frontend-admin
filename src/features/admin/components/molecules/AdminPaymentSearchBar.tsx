@@ -116,8 +116,9 @@ export function AdminPaymentSearchBar({ values }: Readonly<{ values: AdminPaymen
       {/* ── 결제·예약 번호 입력칸 ── 남는 너비를 가장 많이, 최소 176px */}
       <div className="flex min-w-44 flex-1 flex-col gap-2">
         {/* 칸 이름표 (Figma 글자 "결제·예약 번호") */}
+        {/* ★ 변경 (2026-12-10 ④-1): 서버는 주문 번호 · 예약 번호를 "완전 일치" 로 찾음 → 이름 "주문·예약 번호" + 안내 */}
         <label htmlFor="admin-payment-number" className="text-label-13 text-muted">
-          결제·예약 번호
+          주문·예약 번호
         </label>
         {/* 검색용 입력칸 */}
         <input
@@ -125,7 +126,7 @@ export function AdminPaymentSearchBar({ values }: Readonly<{ values: AdminPaymen
           name="number"
           defaultValue={values.number}
           type="search"
-          placeholder="예: P-0001 / R-0001"
+          placeholder="번호 전체를 정확히 입력"
           className="h-12 rounded-md border border-border bg-white px-3 text-sm text-ink outline-none focus:border-primary"
         />
       </div>

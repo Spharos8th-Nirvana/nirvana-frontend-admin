@@ -40,7 +40,9 @@
 // 거래 모양
 import type { AdminPayment } from "@/features/admin/types/admin-payment";
 // 이름표 목록 3개
+// ★ 변경 (2026-12-10 ④-1): + 눈여겨볼 상태 목록 (FAILED · UNKNOWN)
 import {
+  adminPaymentAlertStatuses,
   adminPaymentMethodLabels,
   adminPaymentStatusLabels,
   adminTransactionTypeLabels,
@@ -56,8 +58,9 @@ type AdminPaymentTableProps = Readonly<{
 }>;
 
 // 표 칸 이름 (Figma 순서). 마지막 "관리"는 [상세] 칸
+// ★ 변경 (2026-12-10 ④-1): "결제 번호" → "주문 번호" (서버 목록의 orderId. 화면용 결제 번호 칸은 DDL · API 에 없음)
 const columnTitles = [
-  "결제 번호",
+  "주문 번호",
   "예약 번호",
   "거래 유형",
   "금액",
@@ -142,16 +145,16 @@ export function AdminPaymentTable({
             {payments.map((payment) => {
               // 지금 고른 거래인지 → 줄 칠하기
               const isSelected = payment.id === selectedPaymentId;
-              // 진하게 보일 거래 상태인지 (실패·중복)
-              const isAlertStatus =
-                payment.status === "FAILED" || payment.status === "DUPLICATE_REFUNDED";
+              // 진하게 보일 거래 상태인지
+              // ★ 변경 (2026-12-10 ④-1): 실패·중복 → 실패(FAILED) · 확인 필요(UNKNOWN) — 요약 카드와 같은 기준
+              const isAlertStatus = adminPaymentAlertStatuses.includes(payment.status);
 
               return (
                 <tr
                   key={payment.id}
                   className={`border-b border-border ${isSelected ? "bg-subtle" : ""}`}
                 >
-                  {/* 결제 번호 / 예약 번호 (숫자 폭 맞춤) */}
+                  {/* 주문 번호(★ 변경 ④-1: 예전 결제 번호) / 예약 번호 (숫자 폭 맞춤) */}
                   <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                     {payment.paymentNumber}
                   </td>
@@ -195,7 +198,7 @@ export function AdminPaymentTable({
                       type="button"
                       onClick={() => onSelectPayment(payment)}
                       aria-pressed={isSelected}
-                      aria-label={`결제 ${payment.paymentNumber} 상세`}
+                      aria-label={`거래 ${payment.paymentNumber} 상세`}
                       className={smallButtonClassName}
                     >
                       상세

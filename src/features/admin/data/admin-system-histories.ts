@@ -32,7 +32,8 @@ import type { AdminProcessHistory } from "@/features/admin/types/admin-system-hi
 // 예약 상태 → 화면 글자 (예약 관리 #41 과 같은 글자)
 import { adminBookingStatusLabels } from "@/features/admin/types/admin-booking";
 // 결제 상태 → 화면 글자 (결제·환불 #44 와 같은 글자, 코드는 임시)
-import { adminPaymentStatusLabels } from "@/features/admin/types/admin-payment";
+// ★ 변경 (2026-12-10 ④-1): "중복 환불" 은 거래 상태가 아니라 환불 종류라서 환불 종류 이름표를 씀
+import { adminRefundTypeLabels } from "@/features/admin/types/admin-payment";
 
 // 임시 처리 이력 10줄. 구분 4가지와 처리자 유형이 골고루 보이도록 섞음
 export const adminProcessHistories: AdminProcessHistory[] = [
@@ -52,7 +53,8 @@ export const adminProcessHistories: AdminProcessHistory[] = [
     kind: "PAYMENT",
     actorType: null,
     targetId: "BK-1042",
-    result: adminPaymentStatusLabels.PAID,
+    // ★ 변경 (2026-12-10 ④-1): 결제 상태 이름표가 서버 값("완료" · "실패")으로 짧아져, 이력에 보이던 글자를 그대로 적음
+    result: "결제 완료",
   },
   // 신고가 기준(5회)을 넘어 게시글이 자동 숨김
   {
@@ -79,7 +81,8 @@ export const adminProcessHistories: AdminProcessHistory[] = [
     kind: "REFUND",
     actorType: null,
     targetId: "BK-1037",
-    result: adminPaymentStatusLabels.REFUNDED,
+    // ★ 변경 (2026-12-10 ④-1): 결제 상태 이름표가 서버 값("완료" · "실패")으로 짧아져, 이력에 보이던 글자를 그대로 적음
+    result: "환불 완료",
   },
   // 결제 기한(3시간)이 지나 자동 취소
   {
@@ -97,7 +100,8 @@ export const adminProcessHistories: AdminProcessHistory[] = [
     kind: "PAYMENT",
     actorType: null,
     targetId: "BK-1029",
-    result: adminPaymentStatusLabels.FAILED,
+    // ★ 변경 (2026-12-10 ④-1): 결제 상태 이름표가 서버 값("완료" · "실패")으로 짧아져, 이력에 보이던 글자를 그대로 적음
+    result: "결제 실패",
   },
   // 관리자가 노쇼로 바꿈
   {
@@ -124,6 +128,6 @@ export const adminProcessHistories: AdminProcessHistory[] = [
     kind: "REFUND",
     actorType: null,
     targetId: "BK-1009",
-    result: adminPaymentStatusLabels.DUPLICATE_REFUNDED,
+    result: `${adminRefundTypeLabels.DUPLICATE} 환불`,
   },
 ];

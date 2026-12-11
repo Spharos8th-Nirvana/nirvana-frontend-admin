@@ -14,11 +14,12 @@
  *     paymentTransactions (거래: 결제 또는 환불), virtualAccounts (가상계좌), refundDetails (환불 상세)
  * - 화면 글자: Figma "7. 결제·환불" 그림의 글자 (refs\7. 결제 환불.png)
  *
- * [⚠️ 거래 상태는 임시 값입니다] — 발표 때 꼭 짚을 점
- * - DDL paymentTransactions.status 는 VARCHAR(20) "nirvana 내부 거래 상태" 로, **값 목록이 정해져 있지 않습니다.**
- * - Figma 메모도 "거래 상태 값 목록은 DB에 정의가 없어 팀 확정 필요 (현재 임시값)" 입니다.
- * - 그래서 Figma 배지 글자(결제 완료·입금 대기·환불 완료·결제 실패·중복 환불)에 맞춰 **임시 영어 코드**를 지었습니다.
- *   팀이 값을 정하면 아래 AdminPaymentStatus 와 이름표만 고치면 됩니다.
+ * [거래 상태] ★ 변경 (2026-12-10 — 관리자 API 연결 ④-1, 사용자 결정 「④ A안」)
+ * - 예전: DDL 에 값 목록이 없어 Figma 배지 글자(결제 완료 · 입금 대기 · 환불 완료 · 결제 실패 · 중복 환불)에 맞춘 임시 코드 5개
+ * - 지금: Swagger(booking-payment-service) 관리자 거래 목록 GET /api/v1/admin/payments 의 status 값 **11개를 그대로** 씁니다.
+ *   (팀 규칙 8-7 "DDL 로 데이터" — 서버 값을 화면 값으로 묶지 않음. 한글 이름표만 붙임)
+ *   거래 유형(결제 / 환불)은 따로 오므로, "결제 완료" = 유형 결제 + 상태 SUCCEEDED 입니다.
+ * - "중복 환불" 은 상태가 아니라 환불 종류(AdminRefundType DUPLICATE)입니다.
  *
  * [작동 순서]
  * 1) 이 파일이 값 종류(거래 유형·수단·상태·환불 유형), 거래 한 건의 모양, 이름표 목록을 내보냅니다.
@@ -43,12 +44,23 @@ export type AdminTransactionType = "PAYMENT" | "REFUND";
 export type AdminPaymentMethod = "CARD" | "VIRTUAL_ACCOUNT";
 
 /**
- * 거래 상태. ⚠️ 임시 값 (DDL 에 값 목록 없음, 팀 확정 필요 — 위 설명 참고)
- * - PAID: 결제 완료 / AWAITING_DEPOSIT: 입금 대기(가상계좌) / REFUNDED: 환불 완료
- * - FAILED: 결제 실패 / DUPLICATE_REFUNDED: 중복 환불 (같은 예약에 결제가 두 번 되어 하나를 자동 환불)
+ * 거래 상태. ★ 변경 (④-1, A안): Swagger 관리자 거래 목록 status 11개 그대로 (예전 임시 코드 5개는 뺌)
+ * - 결제 쪽: READY 준비 · APPROVING 승인 중 · WAITING_DEPOSIT 입금 대기(가상계좌) · SUCCEEDED 완료 · FAILED 실패 · CANCELED 취소됨 · EXPIRED 기한 만료
+ * - 환불 쪽: REQUESTED 요청됨 · WAITING_ACCOUNT 계좌 입력 대기 · PROCESSING 처리 중 · SUCCEEDED 완료 · FAILED 실패
+ * - UNKNOWN 확인 필요 (PG 결과를 아직 확정하지 못한 거래)
  */
 export type AdminPaymentStatus =
-  "PAID" | "AWAITING_DEPOSIT" | "REFUNDED" | "FAILED" | "DUPLICATE_REFUNDED";
+  | "READY"
+  | "APPROVING"
+  | "WAITING_DEPOSIT"
+  | "UNKNOWN"
+  | "SUCCEEDED"
+  | "FAILED"
+  | "CANCELED"
+  | "EXPIRED"
+  | "REQUESTED"
+  | "WAITING_ACCOUNT"
+  | "PROCESSING";
 
 /**
  * 환불 유형. DDL refundDetails.type 4가지
@@ -74,6 +86,7 @@ export type AdminPayment = {
   /**
    * 결제 번호. 표 1번째 칸. Figma 예시 "P-0000" 모양
    * ⚠️ DDL 에는 화면용 결제 번호 칸이 없습니다 (uuid, portonePaymentId 만 있음) → 임시 값, 팀 확인 필요
+   * ★ 변경 (④-1): 서버 목록이면 orderId(주문 번호)를 넣습니다. 표 칸 이름도 "주문 번호"
    */
   paymentNumber: string;
   /** 예약 번호. 표 2번째 칸. DDL: bookingUuid → bookings.bookingNumber (다른 표 값, 확인 필요) */
@@ -86,9 +99,11 @@ export type AdminPayment = {
   method: AdminPaymentMethod;
   /** PG사 이름. 표 6번째 칸. DDL: pgProvider (VARCHAR 30, 임시 값) */
   pgProvider: string;
-  /** 거래 상태. 표 7번째 칸 배지. DDL: status (⚠️ 값 목록 없음 → 임시) */
+  /** 거래 상태. 표 7번째 칸 배지. DDL: status — ★ 변경 (④-1): Swagger 값 11개 */
   status: AdminPaymentStatus;
-  /** 승인 일시. "2026.11.28 14:03" 처럼 화면 글자 그대로 (임시). 실패·입금 대기면 없음. DDL: approvedAt */
+  /** ★ 변경 (④-1): 거래 시각 "2026.12.10 14:40" (한국 시간). 서버 목록 createdAt. 임시 데이터에는 없음 */
+  createdAt?: string;
+  /** 승인 일시. "2026.11.28 14:03" 처럼 화면 글자 그대로 (임시). 실패·입금 대기면 없음. DDL: approvedAt (서버 목록에는 없음) */
   approvedAt?: string;
   /** 실패·취소 사유 (결제 API 오류 코드). 결제 실패일 때만. DDL: failureCode (포트원 오류 코드) */
   failureCode?: string;
@@ -118,19 +133,38 @@ export const adminPaymentMethodLabels: Record<AdminPaymentMethod, string> = {
   VIRTUAL_ACCOUNT: "가상계좌",
 };
 
-/** 거래 상태 → 화면 글자 (Figma 배지 글자 그대로, 코드는 임시) */
+/**
+ * 거래 상태 → 화면 글자. ★ 변경 (④-1, A안): 서버 값 11개마다 한글 이름표
+ * 거래 유형(결제 / 환불) 배지가 옆에 따로 있어서 "완료" · "실패" 처럼 짧게 씁니다.
+ * 검색줄 "거래 상태" 선택지도 이 목록 순서대로 나옵니다.
+ */
 export const adminPaymentStatusLabels: Record<AdminPaymentStatus, string> = {
-  // 결제가 끝남 → 테두리
-  PAID: "결제 완료",
-  // 가상계좌 입금을 기다림 → 테두리
-  AWAITING_DEPOSIT: "입금 대기",
-  // 환불이 끝남 → 테두리
-  REFUNDED: "환불 완료",
-  // 결제가 실패함 → 진하게 (눈여겨볼 거래)
-  FAILED: "결제 실패",
-  // 중복 결제를 자동 환불함 → 진하게
-  DUPLICATE_REFUNDED: "중복 환불",
+  // 결제 · 환불이 끝남
+  SUCCEEDED: "완료",
+  // 가상계좌 입금을 기다림
+  WAITING_DEPOSIT: "입금 대기",
+  // 실패함 → 진하게 (눈여겨볼 거래)
+  FAILED: "실패",
+  // PG 결과를 아직 확정하지 못함 → 진하게 (눈여겨볼 거래)
+  UNKNOWN: "확인 필요",
+  // 결제 준비 (아직 승인 요청 전)
+  READY: "준비",
+  // 카드 승인 요청 중
+  APPROVING: "승인 중",
+  // 취소된 거래
+  CANCELED: "취소됨",
+  // 입금 · 결제 기한이 지남
+  EXPIRED: "기한 만료",
+  // 환불 요청이 접수됨
+  REQUESTED: "요청됨",
+  // 가상계좌 환불: 사용자가 환불 계좌를 넣기를 기다림
+  WAITING_ACCOUNT: "계좌 입력 대기",
+  // 환불 처리 중
+  PROCESSING: "처리 중",
 };
+
+/** ★ 변경 (④-1): 눈여겨볼 거래 상태 (표에서 진한 배지 · 요약 카드 "실패 · 확인 필요") */
+export const adminPaymentAlertStatuses: readonly AdminPaymentStatus[] = ["FAILED", "UNKNOWN"];
 
 /** 환불 유형 → 화면 글자 (DDL 4가지. Figma 는 "취소 / 거절 / 중복" — 팀 확인 필요) */
 export const adminRefundTypeLabels: Record<AdminRefundType, string> = {
