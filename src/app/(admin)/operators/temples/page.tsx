@@ -60,6 +60,8 @@ import { AdminTempleSummaryCards } from "@/features/admin/components/organisms/A
 import { AdminTempleSearchBar } from "@/features/admin/components/molecules/AdminTempleSearchBar";
 // 등록된 사찰 표 (organisms — 파일 6)
 import { AdminTempleTable } from "@/features/admin/components/organisms/AdminTempleTable";
+// ★ 변경 (2026-12-11, PR #100 리뷰): 표 바깥 "운영 중지 결과" 안내 칸 (표를 감쌈)
+import { AdminTempleSuspendNotice } from "@/features/admin/components/organisms/AdminTempleSuspendNotice";
 // ★ 변경 (#98): 사찰 상세 칸 (organisms — 새 파일)
 import { AdminTempleDetailPanel } from "@/features/admin/components/organisms/AdminTempleDetailPanel";
 // ★ 변경 (API 2단계): 등록 사찰 목록 API, 실패 시 임시 10곳
@@ -130,12 +132,16 @@ export default async function AdminOperatorTemplesPage({ searchParams }: PagePro
 
       {/* 등록된 사찰 표. 요약 카드와 같은 목록을 넘겨줌 → 숫자와 줄 수가 맞음 */}
       {/* ★ 변경: 걸러진 목록(rows)만. ★ 변경 (#98): 서버 목록 여부 · 고른 사찰 · 검색 조건도 넘김 ([상세] · [운영 중지]) */}
-      <AdminTempleTable
-        temples={rows}
-        apiConnected={listResult.kind === "ok"}
-        selectedTempleId={selectedTempleId}
-        searchQuery={searchQuery}
-      />
+      {/* ★ 변경 (PR #100 리뷰): 표를 안내 칸 부품으로 감쌈 — [운영 중지] 성공 안내가 표 위에 남고 초점은 검색어 칸으로 */}
+      {/*   ("운영 중" 필터로 그 줄이 목록에서 빠져도 안내를 볼 수 있게) */}
+      <AdminTempleSuspendNotice>
+        <AdminTempleTable
+          temples={rows}
+          apiConnected={listResult.kind === "ok"}
+          selectedTempleId={selectedTempleId}
+          searchQuery={searchQuery}
+        />
+      </AdminTempleSuspendNotice>
       {/* ★ 변경 (2026-12-11, #98): 고른 사찰이 있으면 표 아래 사찰 상세 칸. key: 다른 사찰을 고르면 "불러오는 중" 부터 다시 */}
       {/* [상세 닫기] 는 temple 만 빼고 검색 조건은 유지, #admin-temple-table-title 로 표 제목 위치로 */}
       {detail && (
