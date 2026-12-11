@@ -12,6 +12,11 @@
  *   "정말 「금액」원 환불을 다시 요청하시겠습니까?" 확인 창 (규칙 8-18 ③ 되돌리기 어려운 동작)
  * - 누르는 동안 그 줄 버튼을 "처리 중…" 으로 끄고(두 번 눌림 막기), 결과를 표 위에 한 줄로 안내합니다.
  * - 성공 · 실패 모두 서버 목록을 새로 불러옵니다 (router.refresh — Server Action 의 revalidatePath 와 함께).
+ * - ★ 변경 (2026-12-11, #106): 줄마다 [상세] 링크 → 주소 ?refund=<번호>#refund-detail (검색 조건 유지) → 표 아래 "환불 상세" 칸.
+ *   지금 상세를 보고 있는 줄의 [상세] 에는 aria-current 를 붙여 화면 읽기 프로그램이 알 수 있게 함
+ * - ★ 변경 (#106, PR #87 리뷰 후속): 재시도는 새 환불을 만들고 원래 줄은 FAILED 로 남습니다(백엔드 동작).
+ *   그래서 성공 안내 끝에 "이 줄은 목록에 남지만 같은 환불이 두 번 나가지 않습니다." 를 덧붙임
+ *   (같은 줄을 또 눌러도 백엔드가 "RETRY:환불번호" 로 중복을 막음 — 미현 님이 백엔드 코드로 확인)
  *
  * [연결점]
  * - 가져다 쓰는 것: reconcileRefundAction · retryRefundAction (actions/admin-refund-actions.ts),
@@ -25,6 +30,9 @@
  */
 
 "use client";
+
+// ★ 변경 (#106): [상세] 링크
+import Link from "next/link";
 
 // 화면 다시 불러오기 (서버 목록 새로)
 import { useRouter } from "next/navigation";
@@ -44,6 +52,10 @@ import {
 // 받는 값: refunds = 확인이 필요한 환불 목록
 type AdminRefundRecoveryTableProps = Readonly<{
   refunds: AdminRefundIssue[];
+  // ★ 변경 (#106): 지금 상세를 보고 있는 환불 번호 (소문자, 없으면 빈 글자)
+  selectedRefundId: string;
+  // ★ 변경 (#106): 지금 검색 조건 — [상세] 주소에 그대로 붙임
+  searchQuery: Record<string, string>;
 }>;
 
 // 결과 안내 한 줄 (error = 빨강, info = 보통)
@@ -68,7 +80,11 @@ const shortId = (value: string) => value.slice(0, 8);
 const formatAmount = (value: number) => value.toLocaleString("ko-KR");
 
 // 이름 붙여 내보내기
-export function AdminRefundRecoveryTable({ refunds }: AdminRefundRecoveryTableProps) {
+export function AdminRefundRecoveryTable({
+  refunds,
+  selectedRefundId,
+  searchQuery,
+}: AdminRefundRecoveryTableProps) {
   const router = useRouter();
   const [, startTransition] = useTransition();
   // 지금 처리 중인 환불 번호 (없으면 null) — 한 번에 한 건만
@@ -110,7 +126,7 @@ export function AdminRefundRecoveryTable({ refunds }: AdminRefundRecoveryTablePr
       else if (result.data) {
         setMessage({
           kind: "info",
-          text: `환불 ${shortId(refund.id)} 을(를) 다시 요청했습니다 (새 요청 ${shortId(result.data.refundUuid)}: ${adminPaymentStatusLabels[result.data.status]}).`,
+          text: `환불 ${shortId(refund.id)} 을(를) 다시 요청했습니다 (새 요청 ${shortId(result.data.refundUuid)}: ${adminPaymentStatusLabels[result.data.status]}). 이 줄은 목록에 남지만 같은 환불이 두 번 나가지 않습니다.`,
         });
       }
       router.refresh();
@@ -194,30 +210,46 @@ export function AdminRefundRecoveryTable({ refunds }: AdminRefundRecoveryTablePr
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap">{refund.failureCode ?? "—"}</td>
                   <td className={actionCellClassName}>
-                    {/* 상태에 맞는 버튼 하나만: UNKNOWN → [재확인], FAILED → [재시도], 그 밖 → 없음 */}
-                    {refund.status === "UNKNOWN" ? (
-                      <button
-                        type="button"
-                        onClick={() => handleReconcile(refund)}
-                        disabled={pendingId !== null}
-                        aria-label={`환불 ${shortId(refund.id)} 재확인`}
+                    {/* ★ 변경 (#106): [상세] + 상태 버튼을 한 줄로 (좁으면 다음 줄로) */}
+                    <div className="flex flex-wrap gap-1.5">
+                      <Link
+                        href={{
+                          pathname: "/payments",
+                          query: { ...searchQuery, refund: refund.id },
+                          hash: "refund-detail",
+                        }}
+                        prefetch={false}
+                        aria-current={
+                          selectedRefundId === refund.id.toLowerCase() ? "true" : undefined
+                        }
+                        aria-label={`환불 ${shortId(refund.id)} 상세`}
                         className={smallButtonClassName}
                       >
-                        {busy ? "처리 중…" : "재확인"}
-                      </button>
-                    ) : refund.status === "FAILED" ? (
-                      <button
-                        type="button"
-                        onClick={() => handleRetry(refund)}
-                        disabled={pendingId !== null}
-                        aria-label={`환불 ${shortId(refund.id)} 재시도`}
-                        className={smallButtonClassName}
-                      >
-                        {busy ? "처리 중…" : "재시도"}
-                      </button>
-                    ) : (
-                      <span className="text-label-12 text-muted">—</span>
-                    )}
+                        상세
+                      </Link>
+                      {/* 상태에 맞는 버튼 하나만: UNKNOWN → [재확인], FAILED → [재시도], 그 밖 → 없음 */}
+                      {refund.status === "UNKNOWN" ? (
+                        <button
+                          type="button"
+                          onClick={() => handleReconcile(refund)}
+                          disabled={pendingId !== null}
+                          aria-label={`환불 ${shortId(refund.id)} 재확인`}
+                          className={smallButtonClassName}
+                        >
+                          {busy ? "처리 중…" : "재확인"}
+                        </button>
+                      ) : refund.status === "FAILED" ? (
+                        <button
+                          type="button"
+                          onClick={() => handleRetry(refund)}
+                          disabled={pendingId !== null}
+                          aria-label={`환불 ${shortId(refund.id)} 재시도`}
+                          className={smallButtonClassName}
+                        >
+                          {busy ? "처리 중…" : "재시도"}
+                        </button>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               );

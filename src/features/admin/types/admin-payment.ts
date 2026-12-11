@@ -186,6 +186,12 @@ export type AdminRefundIssue = {
   failureCode?: string;
 };
 
+// ★ 변경 (2026-12-11, #106): 환불 한 건 상세 = 목록 줄 + 환불 유형 + 수정 시각(한국 시간 글자, 없으면 undefined)
+export type AdminRefundDetail = AdminRefundIssue & {
+  type: AdminRefundType;
+  updatedAt?: string;
+};
+
 /** 환불 유형 → 화면 글자 (DDL 4가지. Figma 는 "취소 / 거절 / 중복" — 팀 확인 필요) */
 export const adminRefundTypeLabels: Record<AdminRefundType, string> = {
   // 사용자가 예약을 취소해서 환불
