@@ -53,6 +53,9 @@
 // | 는 "또는"이라는 뜻입니다. 이 4가지 말고 다른 글자를 넣으면 TypeScript가 오류로 알려 줍니다.
 export type AdminTempleStatus = "PREPARING" | "ACTIVE" | "INACTIVE" | "CLOSED";
 
+// ★ 변경 (2026-12-11, #98): 관리자 운영 중지 사유 최대 글자 수 (Swagger AdminChangeTempleStatusRequest.reason maxLength 255)
+export const ADMIN_TEMPLE_STATUS_REASON_MAX_LENGTH = 255;
+
 /**
  * 지역(시·도). DDL temples.region = "시·도 코드 (TD-06 A, 자유 입력 금지)"
  * - DDL 에 코드 목록이 없어서, 팀 사용자 화면(programs 검색)과 같은 방식으로 시·도 짧은 이름을 임시 값으로 씁니다. (팀 확인 필요)
@@ -108,6 +111,22 @@ export type AdminTemple = {
   statusChanging: boolean;
   /** 등록일. 표 6번째 칸 "등록일". "2026.11.20" 처럼 화면 글자 그대로 (임시). DDL: createdAt (DATETIME) */
   createdAt: string;
+};
+
+/**
+ * ★ 변경 (2026-12-11, #98): 사찰 상세 한 곳의 모양 (Swagger TempleDetailResponse 에서 관리자 화면이 쓰는 칸)
+ * - 번호 · 이름 · 지역 · 상태는 목록(AdminTemple)과 같은 모양을 그대로 씀 (Pick = 골라 쓰기)
+ * - ? 가 붙은 칸은 서버가 비워 보낼 수 있음 → 화면에서 "—"
+ */
+export type AdminTempleDetail = Pick<AdminTemple, "id" | "name" | "region" | "status"> & {
+  address: string;
+  postalCode?: string;
+  contactNumber?: string;
+  facilities?: string;
+  introduction?: string;
+  maxConcurrentCapacity?: number;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 /**

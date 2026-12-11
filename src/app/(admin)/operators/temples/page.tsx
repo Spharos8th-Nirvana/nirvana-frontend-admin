@@ -41,14 +41,17 @@
  * - 짝 페이지: src/app/(admin)/operators/page.tsx ([운영자 신청] 탭, #20) — 같은 제목·탭 줄·여백
  *
  * [Server Component]
- * - 'use client' 가 없습니다. 조립만 하고, 이 화면의 부품들도 모두 서버 부품입니다.
- *   (탭 이동은 Link 가 맡고, [상세]·검색은 아직 모양만이라 브라우저 코드가 필요 없음)
- * - 나중에 API 가 생기면, 이 서버 파일에서 사찰 목록을 받아 와서 넘겨주는 방식으로 바꿉니다. (임시 데이터 자리)
+ * - 'use client' 가 없습니다. 목록과 고른 사찰의 상세는 서버에서 조회합니다.
+ * - ★ 변경 (2026-12-11, #98): 주소 ?temple=<번호> 가 있으면 사찰 상세 API 를 부르고, 표 아래 "사찰 상세" 칸에 보여 줍니다.
+ *   상세는 기다리지 않고 약속(Promise)째 넘겨, 목록을 먼저 보여 주고 상세 칸만 Suspense 로 "불러오는 중" → 결과로 채웁니다.
+ *   [운영 중지] 대화상자만 브라우저 코드입니다. (molecules/AdminTempleSuspendControl.tsx)
  * ─────────────────────────────────────────────────────────────
  */
 
 // 탭 제목 정보 타입 (모양만 쓰므로 import type)
 import type { Metadata } from "next";
+// ★ 변경 (#98): 상세 칸이 올 때까지 "불러오는 중" 을 보여 주는 React 도구
+import { Suspense } from "react";
 // 탭 줄 [운영자 신청] [등록 사찰] (molecules — #37 파일 3, 진짜 링크)
 import { AdminOperatorTabs } from "@/features/admin/components/molecules/AdminOperatorTabs";
 // 요약 카드 4장 (organisms — 파일 4)
@@ -57,13 +60,20 @@ import { AdminTempleSummaryCards } from "@/features/admin/components/organisms/A
 import { AdminTempleSearchBar } from "@/features/admin/components/molecules/AdminTempleSearchBar";
 // 등록된 사찰 표 (organisms — 파일 6)
 import { AdminTempleTable } from "@/features/admin/components/organisms/AdminTempleTable";
+// ★ 변경 (#98): 사찰 상세 칸 (organisms — 새 파일)
+import { AdminTempleDetailPanel } from "@/features/admin/components/organisms/AdminTempleDetailPanel";
 // ★ 변경 (API 2단계): 등록 사찰 목록 API, 실패 시 임시 10곳
 import { adminApiFallbackNotice } from "@/features/admin/api/admin-api-notice";
-import { getAdminTemples } from "@/features/admin/api/admin-program-temple-api";
+import {
+  getAdminTempleDetail,
+  getAdminTemples,
+} from "@/features/admin/api/admin-program-temple-api";
 // 임시 사찰 데이터 10곳 (파일 2)
 import { adminTemples } from "@/features/admin/data/admin-temples";
 // ★ 변경: 주소의 검색 조건 정리 + 목록 거르기 도우미
 import { filterTemples, parseTempleSearch } from "@/features/admin/utils/admin-list-search";
+// ★ 변경 (#98): 주소에서 temple 값 하나 꺼내기
+import { readParam } from "@/features/admin/utils/admin-search-params";
 
 // ★ 변경: 이 페이지가 받는 값 — 주소 뒤 검색 조건 (Next.js 16: Promise)
 type PageProps = Readonly<{
@@ -81,7 +91,15 @@ export const metadata: Metadata = {
 // ★ 변경: async — searchParams(Promise)를 await 로 꺼내기 위해
 export default async function AdminOperatorTemplesPage({ searchParams }: PageProps) {
   // ★ 변경: 주소의 검색 조건 → 정리된 조건 (모르는 값은 "전체")
-  const search = parseTempleSearch(await searchParams);
+  const params = await searchParams;
+  const search = parseTempleSearch(params);
+  // ★ 변경 (2026-12-11, #98): [상세] · [상세 닫기] 가 유지할 검색 조건 (빈 값은 빼서 주소를 짧게)
+  const searchQuery = Object.fromEntries(Object.entries(search).filter(([, value]) => value));
+  const searchSuffix = new URLSearchParams(searchQuery).toString();
+  // ★ 변경 (#98): 주소 ?temple= = 고른 사찰 번호 (대소문자 상관없이 비교하려고 소문자로)
+  const selectedTempleId = readParam(params, "temple").toLowerCase();
+  // ★ 변경 (#98): 고른 사찰이 있으면 상세 API 를 "시작만" 하고 기다리지 않음 → 목록 조회와 동시에 진행
+  const detail = selectedTempleId ? getAdminTempleDetail(selectedTempleId) : null;
   const listResult = await getAdminTemples();
   const temples = listResult.kind === "ok" ? listResult.data : adminTemples;
   const fallbackNotice = adminApiFallbackNotice(listResult, "등록 사찰");
@@ -111,8 +129,30 @@ export default async function AdminOperatorTemplesPage({ searchParams }: PagePro
       <AdminTempleSearchBar values={search} />
 
       {/* 등록된 사찰 표. 요약 카드와 같은 목록을 넘겨줌 → 숫자와 줄 수가 맞음 */}
-      {/* ★ 변경: 걸러진 목록(rows)만. key: 조건이 바뀌면 새로 그려 고른 줄을 비움 */}
-      <AdminTempleTable temples={rows} />
+      {/* ★ 변경: 걸러진 목록(rows)만. ★ 변경 (#98): 서버 목록 여부 · 고른 사찰 · 검색 조건도 넘김 ([상세] · [운영 중지]) */}
+      <AdminTempleTable
+        temples={rows}
+        apiConnected={listResult.kind === "ok"}
+        selectedTempleId={selectedTempleId}
+        searchQuery={searchQuery}
+      />
+      {/* ★ 변경 (2026-12-11, #98): 고른 사찰이 있으면 표 아래 사찰 상세 칸. key: 다른 사찰을 고르면 "불러오는 중" 부터 다시 */}
+      {/* [상세 닫기] 는 temple 만 빼고 검색 조건은 유지, #admin-temple-table-title 로 표 제목 위치로 */}
+      {detail && (
+        <Suspense
+          key={selectedTempleId}
+          fallback={
+            <p id="temple-detail" role="status" className="scroll-mt-24 text-label-13 text-muted">
+              사찰 상세를 불러오는 중입니다.
+            </p>
+          }
+        >
+          <AdminTempleDetailPanel
+            detail={detail}
+            closeHref={`/operators/temples${searchSuffix ? `?${searchSuffix}` : ""}#admin-temple-table-title`}
+          />
+        </Suspense>
+      )}
     </main>
   );
 }
