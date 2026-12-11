@@ -34,6 +34,8 @@
 
 // 탭 제목 정보 타입
 import type { Metadata } from "next";
+// ★ 변경 (#104): [게시판 관리] 링크
+import Link from "next/link";
 // 운영 중 표 + 보관 표 + 추가 칸 묶음 (유일한 Client Component)
 import { AdminCommunityTemplate } from "@/features/admin/components/templates/AdminCommunityTemplate";
 // ★ 변경 (#24): 관리자 카테고리 API (서버에서만 실행)
@@ -81,6 +83,14 @@ export default async function AdminCommunityPage() {
     <main className="flex flex-col gap-6 p-8">
       {/* 페이지 큰 제목 (Figma 글자 "커뮤니티 관리") */}
       <h1 className="text-display-30 font-bold text-ink">커뮤니티 관리</h1>
+
+      {/* ★ 변경 (2026-12-11, #104): 게시판 종류 관리 화면으로 가는 링크 */}
+      <Link
+        href="/community/boards"
+        className="self-start rounded-md border border-border px-4 py-2 text-label-14 hover:bg-subtle"
+      >
+        게시판 관리
+      </Link>
 
       {/* ★ 변경 (#24): 서버 목록을 못 받았을 때만 안내합니다. */}
       {fallbackNotice ? (
