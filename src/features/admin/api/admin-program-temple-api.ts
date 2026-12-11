@@ -11,12 +11,13 @@ import type {
   AdminApiFailureType,
   AdminOperatorApplication,
 } from "../types/admin-operator-application";
-import type {
-  AdminProgram,
-  AdminProgramCategory,
-  AdminProgramSchedule,
-  AdminProgramStatus,
-  AdminScheduleStatus,
+// ★ 변경 (2026-12-11, #91): 카테고리 검사를 types 의 parseAdminProgramCategory 로 (값으로 가져옴)
+import {
+  parseAdminProgramCategory,
+  type AdminProgram,
+  type AdminProgramSchedule,
+  type AdminProgramStatus,
+  type AdminScheduleStatus,
 } from "../types/admin-program";
 // ★ 변경 (2026-12-10 — PR #75 리뷰): 지역 이름 목록(adminTempleRegions)을 값으로도 가져옴 → 이름이 오면 이 목록으로 확인
 import {
@@ -73,7 +74,7 @@ function toApprovalApplication(item: unknown): AdminOperatorApplication | null {
   const representativeName = row.representativeName;
   const openingDate = formatDateOnly(row.openingDate);
   const status = row.status;
-  const createdAt = formatDateOnly(row.createdAt);
+  const createdAt = formatSeoulDateTime(row.createdAt)?.slice(0, 10);
   if (
     typeof id !== "string" ||
     !id ||
@@ -93,7 +94,8 @@ function toApprovalApplication(item: unknown): AdminOperatorApplication | null {
   //   예전: 칸이 없으면 "API_ERROR"(조회 실패) → 실서버에서는 모든 신청이 "조회 실패" 로 보였음
   //   지금: 칸이 없거나 모르는 값이면 "NOT_PROVIDED"(확인 결과 미제공)
   const apiFailureType = isApiFailureType(row.apiFailureType) ? row.apiFailureType : "NOT_PROVIDED";
-  const reviewedAt = formatDateOnly(row.reviewedAt) ?? undefined;
+  // (develop 합치기, #88): 검토일은 #88 의 한국 날짜 방식
+  const reviewedAt = formatSeoulDateTime(row.reviewedAt)?.slice(0, 10);
   const rejectReason = typeof row.rejectReason === "string" ? row.rejectReason : undefined;
   // ★ 변경 (#96): 증명서 파일 번호(Media UUID). 있으면 검토 칸에 "증명서가 제출되었습니다." (파일 열기는 아직 안 됨)
   const certificateMediaUuid =
@@ -183,10 +185,6 @@ function toTemple(item: unknown): AdminTemple | null {
   };
 }
 
-function isProgramCategory(value: unknown): value is AdminProgramCategory {
-  return value === "OVERNIGHT" || value === "DAY" || value === "EXPERIENCE" || value === "REST";
-}
-
 function isProgramStatus(value: unknown): value is AdminProgramStatus {
   return value === "ACTIVE" || value === "SUSPENDED";
 }
@@ -196,14 +194,16 @@ function toProgram(item: unknown): AdminProgram | null {
   const row = item as Record<string, unknown>;
   const id = row.programUuid;
   const name = row.name;
-  const category = row.category;
+  // ★ 변경 (#91): 서버 새 값 5개(TEMPLE_STAY …)를 받고, 옛 값(OVERNIGHT …)은 백엔드 이전 규칙대로 새 값으로 바꿈
+  //   예전 isProgramCategory 는 옛 값 4개만 받아, 새 값이 오면 목록 전체가 실패(임시 목록)로 보였음
+  const category = parseAdminProgramCategory(row.category);
   const status = row.status;
   const templeUuid = row.templeUuid;
   if (
     typeof id !== "string" ||
     !id ||
     typeof name !== "string" ||
-    !isProgramCategory(category) ||
+    !category ||
     !isProgramStatus(status)
   ) {
     return null;

@@ -114,6 +114,8 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
   // ① 카테고리 목록 (처음 값 = 받은 목록)
   const router = useRouter();
   const [, startTransition] = useTransition();
+  // ★ 변경 (2026-12-11, #94): [추가] 저장 중인지 (저장 중에는 버튼을 잠가 두 번 추가를 막음)
+  const [isCreating, startCreateTransition] = useTransition();
   const [categoryList, setCategoryList] = useState<AdminBoardCategory[]>(categories);
   // ② 마지막으로 저장한 운영 중 순서 (id 목록). 처음 = 받은 순서
   const [savedOrder, setSavedOrder] = useState<string[]>(() =>
@@ -292,6 +294,8 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
 
   // [추가]: 검사 후 운영 중 맨 아래에 한 줄
   function handleCreate(rawName: string) {
+    // ★ 변경 (#94): 저장 중에 또 누르면 무시 (요청 한 번만)
+    if (isCreating) return;
     // ★ 변경 (2026-12-10 — PR #77 검사): 새 작업을 시작하면 다른 칸의 지난 안내를 지움 (두 안내가 겹쳐 보이지 않게)
     setListMessage(null);
     const name = rawName.trim();
@@ -300,39 +304,51 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
       setCreateMessage({ kind: "error", text: problem });
       return;
     }
-    // 새 줄. id 는 "cat-008" 처럼 지금 개수 + 1 을 세 자리로 (화면용 임시 번호), 게시글 수 0
+    const sortOrder = activeCategories.length + 1;
+    // ★ 변경 (2026-12-11, #94): 서버에 연결된 경우 "저장 성공 뒤" 서버가 돌려준 카테고리(진짜 번호)로 줄을 더함
+    //   예전: 화면용 임시 번호(cat-008)로 줄을 먼저 만들고 저장 → 새로고침 전에 [수정] · [보관]을 누르면
+    //         서버에 없는 번호로 요청이 가서 404 가 났음
+    //   실패하면 줄을 더하지 않고 안내만 (formKey 를 안 바꿔서 입력한 이름이 칸에 남음)
+    if (apiConnected) {
+      setCreateMessage(null);
+      startCreateTransition(async () => {
+        const result = await createCommunityCategoryAction(name, sortOrder);
+        if (!result.ok) {
+          setCreateMessage({ kind: "error", text: result.message });
+          return;
+        }
+        const category = result.data;
+        if (!category) {
+          setCreateMessage({ kind: "error", text: "추가한 카테고리를 불러오지 못했습니다." });
+          router.refresh();
+          return;
+        }
+        // 서버 목록 갱신이 먼저 도착했을 수도 있으므로 같은 번호를 중복 추가하지 않습니다.
+        setCategoryList((list) =>
+          list.some((item) => item.id === category.id) ? list : [...list, category],
+        );
+        setSavedOrder((order) => (order.includes(category.id) ? order : [...order, category.id]));
+        setFormKey((key) => key + 1);
+        setCreateMessage({ kind: "info", text: `"${name}"을(를) 추가했습니다.` });
+        router.refresh();
+      });
+      return;
+    }
+
+    // 임시 목록(서버 연결 안 됨)일 때만 화면용 번호(cat-008 처럼 지금 개수 + 1)로 바로 추가 — 예전과 같음
     const next: AdminBoardCategory = {
       id: `cat-${String(categoryList.length + 1).padStart(3, "0")}`,
       name,
       active: true,
-      sortOrder: activeCategories.length + 1,
+      sortOrder,
       postCount: 0,
     };
-    // ★ 변경 (2026-12-10 — PR #77 검사): 서버 저장이 실패하면 되돌릴 수 있게 바꾸기 전 상태를 기억
-    const previousList = categoryList;
-    const previousOrder = savedOrder;
     setCategoryList((list) => renumber([...list, next]));
     setSavedOrder((order) => [...order, next.id]);
-    // 추가 칸 비우기
     setFormKey((key) => key + 1);
-    if (!apiConnected) {
-      setCreateMessage({
-        kind: "info",
-        text: `"${name}"을(를) 목록 맨 아래에 추가했습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.`,
-      });
-      return;
-    }
-    startTransition(async () => {
-      const result = await createCommunityCategoryAction(name, activeCategories.length + 1);
-      if (!result.ok) {
-        // ★ 변경 (2026-12-10 — PR #77 검사): 실패하면 화면용 임시 줄을 빼고 되돌림 (예전에는 목록에 남았음)
-        setCategoryList(previousList);
-        setSavedOrder(previousOrder);
-        setCreateMessage({ kind: "error", text: result.message });
-        return;
-      }
-      setCreateMessage({ kind: "info", text: `"${name}"을(를) 추가했습니다.` });
-      router.refresh();
+    setCreateMessage({
+      kind: "info",
+      text: `"${name}"을(를) 목록 맨 아래에 추가했습니다. 현재 화면에서만 바뀌었으며 실제 서비스에는 반영되지 않습니다.`,
     });
   }
 
@@ -357,7 +373,12 @@ export function AdminCommunityTemplate({ categories, apiConnected }: AdminCommun
         <AdminCategoryArchivedTable categories={archivedCategories} onRestore={handleRestore} />
       </div>
       {/* 오른쪽: 카테고리 추가 칸 */}
-      <AdminCategoryCreatePanel message={createMessage} formKey={formKey} onCreate={handleCreate} />
+      <AdminCategoryCreatePanel
+        message={createMessage}
+        formKey={formKey}
+        isCreating={isCreating}
+        onCreate={handleCreate}
+      />
     </div>
   );
 }

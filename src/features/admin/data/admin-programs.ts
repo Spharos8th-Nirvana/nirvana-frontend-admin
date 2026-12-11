@@ -10,7 +10,7 @@
  * - 프로그램명은 지어낸 예시이고, 사찰명은 #37 임시 사찰("예시사찰 …")과 같은 이름을 써서 화면끼리 이어지게 했습니다.
  *
  * [어떻게 섞었나] — 화면에서 모든 경우를 눈으로 확인하기 위해
- * - 카테고리 4가지(숙박형 · 당일형 · 체험형 · 휴식형)가 모두 나오도록
+ * - 카테고리가 여러 가지 나오도록 (★ 변경 2026-12-11, #91: 옛 값을 백엔드 이전 규칙대로 새 값으로 바꿈 — 템플스테이 · 마음챙김 · 그 밖의 수행)
  * - 운영자 판매 상태: 활성 6 · 중지 2
  * - 관리자 중지 2개 (① 판매는 활성인데 관리자가 멈춘 것 ② 판매도 중지 + 관리자도 멈춘 것) → 사유·관리자·날짜가 있음
  * - 회차 상태: 활성 · 정지 · 비활성 + 정원 마감(확정 + 임시 확보 = 정원)이 모두 한 번 이상 나오도록
@@ -41,7 +41,7 @@ import type { AdminProgram } from "@/features/admin/types/admin-program";
 // : AdminProgram[] → "AdminProgram 모양의 것들이 여러 개 들어 있는 목록"
 // 값이 틀과 다르면(예: category 에 "숙박형" 처럼 한글을 넣으면) TypeScript가 빨간 줄로 알려 줍니다.
 export const adminPrograms: AdminProgram[] = [
-  // ① 숙박형 · 활성 — 회차 상태가 여러 가지 섞인 대표 프로그램 (정원 마감 포함)
+  // ① 템플스테이(옛 숙박형) · 활성 — 회차 상태가 여러 가지 섞인 대표 프로그램 (정원 마감 포함)
   {
     // 프로그램 구분 값 (DDL uuid 자리, 임시 글자)
     id: "program-001",
@@ -49,8 +49,8 @@ export const adminPrograms: AdminProgram[] = [
     name: "새벽 숲, 나를 깨우는 시간",
     // 사찰명 (DDL temples.name 자리) → 표 "사찰" 칸
     templeName: "예시사찰 넷",
-    // 숙박형
-    category: "OVERNIGHT",
+    // ★ 변경 (#91): 옛 OVERNIGHT(숙박형) → TEMPLE_STAY(템플스테이)
+    category: "TEMPLE_STAY",
     // 운영자 판매 상태: 활성
     status: "ACTIVE",
     // 관리자 중지 아님 → 표 버튼 [운영 중지]
@@ -99,13 +99,13 @@ export const adminPrograms: AdminProgram[] = [
       },
     ],
   },
-  // ② 당일형 · 활성
+  // ② 템플스테이(옛 당일형) · 활성
   {
     id: "program-002",
     name: "스님과 함께 빚는 사찰의 맛",
     templeName: "예시사찰 다섯",
-    // 당일형
-    category: "DAY",
+    // ★ 변경 (#91): 옛 DAY(당일형) → TEMPLE_STAY(템플스테이)
+    category: "TEMPLE_STAY",
     status: "ACTIVE",
     adminSuspended: false,
     schedules: [
@@ -129,13 +129,13 @@ export const adminPrograms: AdminProgram[] = [
       },
     ],
   },
-  // ③ 체험형 · 활성 + 관리자 중지 — 판매는 켜져 있지만 관리자가 강제로 멈춘 경우 (버튼 [운영 재개])
+  // ③ 그 밖의 수행(옛 체험형) · 활성 + 관리자 중지 — 판매는 켜져 있지만 관리자가 강제로 멈춘 경우 (버튼 [운영 재개])
   {
     id: "program-003",
     name: "연등 만들기 한나절",
     templeName: "예시사찰 물소리",
-    // 체험형
-    category: "EXPERIENCE",
+    // ★ 변경 (#91): 옛 EXPERIENCE(체험형) → OTHER(그 밖의 수행)
+    category: "OTHER",
     status: "ACTIVE",
     // 관리자 강제 중지 → 표에 "관리자 중지" 표시
     adminSuspended: true,
@@ -158,13 +158,13 @@ export const adminPrograms: AdminProgram[] = [
       },
     ],
   },
-  // ④ 휴식형 · 중지 — 운영자가 판매를 멈춘 경우 (관리자 중지 아님)
+  // ④ 마음챙김(옛 휴식형) · 중지 — 운영자가 판매를 멈춘 경우 (관리자 중지 아님)
   {
     id: "program-004",
     name: "아무것도 하지 않는 하루",
     templeName: "예시사찰 달빛",
-    // 휴식형
-    category: "REST",
+    // ★ 변경 (#91): 옛 REST(휴식형) → MINDFULNESS(마음챙김)
+    category: "MINDFULNESS",
     // 운영자 판매 상태: 중지 → 진한 배지
     status: "SUSPENDED",
     adminSuspended: false,
@@ -180,12 +180,12 @@ export const adminPrograms: AdminProgram[] = [
       },
     ],
   },
-  // ⑤ 숙박형 · 활성 — 정원 마감 회차가 하나 더 있는 경우
+  // ⑤ 템플스테이(옛 숙박형) · 활성 — 정원 마감 회차가 하나 더 있는 경우
   {
     id: "program-005",
     name: "산사에서 보내는 주말",
     templeName: "예시사찰 고요",
-    category: "OVERNIGHT",
+    category: "TEMPLE_STAY",
     status: "ACTIVE",
     adminSuspended: false,
     schedules: [
@@ -209,12 +209,12 @@ export const adminPrograms: AdminProgram[] = [
       },
     ],
   },
-  // ⑥ 당일형 · 중지 + 관리자 중지 — 판매도 멈췄고 관리자도 멈춘 경우
+  // ⑥ 템플스테이(옛 당일형) · 중지 + 관리자 중지 — 판매도 멈췄고 관리자도 멈춘 경우
   {
     id: "program-006",
     name: "차 한 잔의 명상",
     templeName: "예시사찰 노을",
-    category: "DAY",
+    category: "TEMPLE_STAY",
     status: "SUSPENDED",
     adminSuspended: true,
     adminSuspendReason: "폐쇄된 사찰의 프로그램이 검색에 노출되어 관리자 중지합니다.",
@@ -232,23 +232,23 @@ export const adminPrograms: AdminProgram[] = [
       },
     ],
   },
-  // ⑦ 체험형 · 활성 — 회차가 아직 없는 새 프로그램 (회차 현황 칸 "등록된 회차가 없습니다")
+  // ⑦ 그 밖의 수행(옛 체험형) · 활성 — 회차가 아직 없는 새 프로그램 (회차 현황 칸 "등록된 회차가 없습니다")
   {
     id: "program-007",
     name: "사찰 음식 첫걸음",
     templeName: "예시사찰 가람",
-    category: "EXPERIENCE",
+    category: "OTHER",
     status: "ACTIVE",
     adminSuspended: false,
     // 빈 목록 → 회차 현황 칸이 안내 글을 보여 줌
     schedules: [],
   },
-  // ⑧ 휴식형 · 활성
+  // ⑧ 마음챙김(옛 휴식형) · 활성
   {
     id: "program-008",
     name: "숲길 걷기와 쉼",
     templeName: "예시사찰 구름",
-    category: "REST",
+    category: "MINDFULNESS",
     status: "ACTIVE",
     adminSuspended: false,
     schedules: [

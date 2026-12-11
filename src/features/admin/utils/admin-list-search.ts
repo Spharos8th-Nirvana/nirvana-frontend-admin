@@ -51,10 +51,7 @@ import {
   adminTempleStatusLabels,
   type AdminTemple,
 } from "@/features/admin/types/admin-temple";
-import {
-  adminProgramCategoryLabels,
-  type AdminProgram,
-} from "@/features/admin/types/admin-program";
+import { parseAdminProgramCategory, type AdminProgram } from "@/features/admin/types/admin-program";
 import { adminBookingStatusLabels, type AdminBooking } from "@/features/admin/types/admin-booking";
 import {
   adminPaymentMethodLabels,
@@ -149,7 +146,8 @@ export function parseProgramSearch(params: AdminSearchParams) {
     keyword: readParam(params, "keyword"),
     // ADMIN_SUSPENDED = "관리자 중지" (DDL adminSuspended — 상태 코드와 따로 있는 표시)
     status: pickParam(params, "status", ["ACTIVE", "SUSPENDED", "ADMIN_SUSPENDED"] as const),
-    category: pickParam(params, "category", codesOf(adminProgramCategoryLabels)),
+    // ★ 변경 (2026-12-11, #91): 새 값 5개는 그대로, 예전 주소의 옛 값(OVERNIGHT 등)은 새 값으로, 모르는 값은 "" (전체)
+    category: parseAdminProgramCategory(readParam(params, "category")) ?? "",
   };
 }
 export function filterPrograms(rows: AdminProgram[], s: AdminProgramSearch) {
