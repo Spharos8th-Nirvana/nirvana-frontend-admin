@@ -102,7 +102,10 @@ export type AdminOperatorApplication = {
   /** 개업일자. 검토 칸 신청 정보. "2020.03.15" 처럼 화면에 보일 글자 그대로 (임시). DDL: openingDate (DATE) */
   openingDate: string;
   /** 자동 확인을 할 수 없었던 이유. 표 4번째 칸 "API 확인 결과" 배지. DDL: apiFailureType */
-  apiFailureType: AdminApiFailureType;
+  // ★ 변경 (2026-12-11, #96): 서버 응답에 이 칸이 없으면 "NOT_PROVIDED"(확인 결과 미제공)
+  apiFailureType: AdminApiFailureType | "NOT_PROVIDED";
+  /** ★ 변경 (#96): 심사 접수 시 저장된 증명서의 Media UUID (Swagger certificateMediaUuid). 제출되지 않았으면 생략됩니다. */
+  certificateMediaUuid?: string;
   /**
    * 증명서 파일 이름. 검토 칸 "증명서 파일명 [열기]"
    * DDL: 이 표에는 certificateMediaUuid(파일 번호)만 있고, 파일 이름은 다른 표 media.originalFileName 에 있습니다.
@@ -146,12 +149,15 @@ export const adminApprovalStatusLabels: Record<AdminApprovalStatus, string> = {
  * - "고유번호 미지원": Figma에 없는 값이라 DDL 설명("고유번호 미지원")을 그대로 씀 (팀 확인 필요)
  */
 // ★ 변경: 아래 짝마다 "무엇을·왜" 주석을 달았습니다. (규칙 8-2 줄마다 주석)
-export const adminApiFailureTypeLabels: Record<AdminApiFailureType, string> = {
-  // 외부 확인 API가 고장·응답 없음 → Figma 배지 글자 "조회 실패" 를 그대로 씀
-  API_ERROR: "조회 실패",
-  // 고유번호(단체)는 API가 확인을 지원하지 않음 → Figma에 없는 값이라 DDL 설명 글자를 씀 (팀 확인 필요)
-  UNSUPPORTED: "고유번호 미지원",
-};
+export const adminApiFailureTypeLabels: Record<AdminOperatorApplication["apiFailureType"], string> =
+  {
+    // ★ 변경 (2026-12-11, #96): 서버가 확인 결과를 주지 않음 (Swagger 에 apiFailureType 칸 없음) → 검색 선택지에도 자동으로 들어감
+    NOT_PROVIDED: "확인 결과 미제공",
+    // 외부 확인 API가 고장·응답 없음 → Figma 배지 글자 "조회 실패" 를 그대로 씀
+    API_ERROR: "조회 실패",
+    // 고유번호(단체)는 API가 확인을 지원하지 않음 → Figma에 없는 값이라 DDL 설명 글자를 씀 (팀 확인 필요)
+    UNSUPPORTED: "고유번호 미지원",
+  };
 
 /** 등록번호 종류 → 화면 글자 (DDL 설명 "사업자등록번호 / 고유번호 구분" 그대로) */
 // ★ 변경: 아래 짝마다 "무엇을·왜" 주석을 달았습니다. (규칙 8-2 줄마다 주석)

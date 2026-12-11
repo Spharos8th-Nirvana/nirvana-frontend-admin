@@ -78,7 +78,8 @@ import type {
 // 선택칸 맨 앞의 "전체" 한 줄. value 가 빈 글자("")면 "고르지 않음(전체)"이라는 뜻입니다.
 const allOption = { value: "", label: "전체" };
 
-// API 확인 결과 선택지: [전체, 조회 실패, 고유번호 미지원]
+// API 확인 결과 선택지: [전체, 확인 결과 미제공, 조회 실패, 고유번호 미지원]
+// ★ 변경 (2026-12-11, #96): 이름표 목록에 "확인 결과 미제공"(NOT_PROVIDED)이 더해져 선택지에도 자동으로 들어감 (이 파일 코드는 그대로)
 // Object.keys(이름표 목록): 목록의 왼쪽 값들(API_ERROR, UNSUPPORTED)만 꺼냅니다.
 // as AdminApiFailureType[]: "이 값들은 AdminApiFailureType 이다"라고 TypeScript에 알려 줍니다.
 //   (Object.keys 는 원래 그냥 글자 목록으로 돌려주기 때문에, 아래에서 이름표를 찾을 때 오류가 나지 않게 하려는 것)

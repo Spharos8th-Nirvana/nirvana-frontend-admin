@@ -89,9 +89,15 @@ function toApprovalApplication(item: unknown): AdminOperatorApplication | null {
   ) {
     return null;
   }
-  const apiFailureType = isApiFailureType(row.apiFailureType) ? row.apiFailureType : "API_ERROR";
+  // ★ 변경 (2026-12-11, #96): Swagger BusinessApprovalResponse 에는 apiFailureType 칸이 없음
+  //   예전: 칸이 없으면 "API_ERROR"(조회 실패) → 실서버에서는 모든 신청이 "조회 실패" 로 보였음
+  //   지금: 칸이 없거나 모르는 값이면 "NOT_PROVIDED"(확인 결과 미제공)
+  const apiFailureType = isApiFailureType(row.apiFailureType) ? row.apiFailureType : "NOT_PROVIDED";
   const reviewedAt = formatDateOnly(row.reviewedAt) ?? undefined;
   const rejectReason = typeof row.rejectReason === "string" ? row.rejectReason : undefined;
+  // ★ 변경 (#96): 증명서 파일 번호(Media UUID). 있으면 검토 칸에 "증명서가 제출되었습니다." (파일 열기는 아직 안 됨)
+  const certificateMediaUuid =
+    typeof row.certificateMediaUuid === "string" ? row.certificateMediaUuid.trim() : "";
   return {
     id,
     operatorLoginId: operatorUuid,
@@ -103,6 +109,7 @@ function toApprovalApplication(item: unknown): AdminOperatorApplication | null {
     apiFailureType,
     status,
     createdAt,
+    ...(certificateMediaUuid ? { certificateMediaUuid } : {}),
     ...(reviewedAt ? { reviewedAt } : {}),
     ...(rejectReason ? { rejectReason } : {}),
   };
@@ -279,17 +286,33 @@ function toSchedule(item: unknown): AdminProgramSchedule | null {
   };
 }
 
+// ★ 변경 (2026-12-11, #96): 번호가 UUID 모양인지 (주소 ?application= 값을 서버에 보내기 전 검사)
+export function isAdminTempleUuid(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+}
+
+// ★ 변경 (#96): 입점 신청 단건 조회 — [검토] 를 누르면 page.tsx 가 부름
+//   UUID 모양이 아니면 서버에 보내지 않고 실패 · encodeURIComponent 로 주소에 안전하게 넣음
+//   받은 신청 번호가 요청한 번호와 다르면 실패로 (다른 신청을 보여 주지 않게)
+//   실패 이유(404 등)는 #89 의 httpStatus 로 그대로 넘어가 화면이 adminApiDetailNotice 로 안내
 export function getAdminTempleApprovalRequest(
   approvalRequestUuid: string,
 ): Promise<AdminApiResult<AdminOperatorApplication>> {
-  return adminApiGet(`/api/v1/admin/temples/approval-requests/${approvalRequestUuid}`).then(
-    (result) => {
-      if (result.kind !== "ok") return result;
-      const application = toApprovalApplication(result.data);
-      if (!application) return { kind: "unavailable" };
-      return { kind: "ok", data: application };
-    },
-  );
+  if (!isAdminTempleUuid(approvalRequestUuid)) {
+    return Promise.resolve({ kind: "unavailable" });
+  }
+  return adminApiGet(
+    `/api/v1/admin/temples/approval-requests/${encodeURIComponent(approvalRequestUuid)}`,
+  ).then((response) => {
+    const result = parseApprovalResult(response);
+    if (
+      result.kind === "ok" &&
+      result.data.id.toLowerCase() !== approvalRequestUuid.toLowerCase()
+    ) {
+      return { kind: "unavailable" };
+    }
+    return result;
+  });
 }
 
 function parseApprovalResult(
