@@ -6,9 +6,12 @@
  *
  * [이 파일은 무엇인가]
  * - 플랫폼에 등록된 사찰 목록을 표로 보여 주는 부품입니다.
- * - 줄마다 [상세] 버튼이 있지만 "모양만"입니다. 관리자용 사찰 상세 화면은 Figma 에 없어서 아직 이동할 곳이 없습니다.
- * - Figma 에 있는 [상태 변경] 버튼은 만들지 않았습니다.
- *   DDL templeStatusHistories 설명 "사찰 상태는 OWNER만 바꾼다. 플랫폼 관리자 상태 변경 없음 (TEM-S-006, 11/23)" 때문입니다. (Issue #37 에 팀 확인 요청)
+ * - ★ 변경 (2026-12-11, #98): 서버에서 받은 목록이면 줄마다 [상세](링크)와 [운영 중지]가 있습니다.
+ *     [상세] → 주소 ?temple=<번호>#temple-detail → page.tsx 가 사찰 상세 API 로 표 아래 "사찰 상세" 칸을 채움 (검색 조건 유지)
+ *     [운영 중지] → 사유 입력 대화상자 (molecules/AdminTempleSuspendControl.tsx) — 운영 중이고 전환 중이 아닌 사찰만
+ *   임시 목록(서버 연결 실패)이면 예전처럼 [상세]가 잠겨 있습니다. (임시 번호로 서버 상세를 부를 수 없어서)
+ * - 예전 메모: "DDL TEM-S-006 플랫폼 관리자 상태 변경 없음 (#37 팀 확인 요청)" 때문에 상태 변경 버튼을 만들지 않았으나,
+ *   Swagger 에 관리자 전용 PATCH /api/v1/admin/temples/{templeUuid}/status (사유 필수) 가 생겨 "중지"만 붙였습니다.
  *
  * [왜 organisms 인가]
  * - 제목 + 표 + 배지 + 버튼 + 페이지 번호를 묶어 "사찰 목록"이라는 큰 덩어리 하나를 이루는 부품이라 organisms 에 둡니다.
@@ -45,10 +48,13 @@
  *   text-label-12, text-label-13, text-label-14, text-body-15, hover:bg-subtle
  *
  * [Server Component]
- * - 'use client' 가 없습니다. 지금은 클릭에 반응하는 코드가 없어서(버튼은 모양만) 서버에서 그려도 됩니다.
- *   (#20 신청 표와 달리 "고르기"가 없어서 함수를 받지 않음 → 서버 page.tsx 가 바로 부를 수 있음)
+ * - 'use client' 가 없습니다. 표 · [상세] 링크는 서버에서 그리고,
+ *   ★ 변경 (#98): [운영 중지] 대화상자(AdminTempleSuspendControl)만 그 파일 안에서 Client Component 입니다.
  * ─────────────────────────────────────────────────────────────
  */
+
+// ★ 변경 (#98): [상세]를 Next.js 링크로
+import Link from "next/link";
 
 // 사찰 한 곳의 "모양(타입)" — props 의 모양을 정할 때 씁니다. (모양만 쓰므로 import type)
 import type { AdminTemple } from "@/features/admin/types/admin-temple";
@@ -56,11 +62,19 @@ import type { AdminTemple } from "@/features/admin/types/admin-temple";
 import { adminTempleStatusLabels } from "@/features/admin/types/admin-temple";
 // 팀 공용 선택칸 ("20개씩" 고르는 칸)
 import SelectField from "@/shared/components/ui/SelectField";
+// ★ 변경 (#98): [운영 중지] 버튼 + 사유 대화상자
+import { AdminTempleSuspendControl } from "../molecules/AdminTempleSuspendControl";
 
 // 이 부품이 받는 값(props)의 모양: temples = 표에 보여 줄 사찰 목록
 // Readonly: 받은 값을 이 부품 안에서 함부로 바꾸지 못하게 막음 (팀 코드와 같은 방식)
 type AdminTempleTableProps = Readonly<{
   temples: AdminTemple[];
+  // ★ 변경 (#98): 서버 목록인지 (false 면 [상세] 잠금 · [운영 중지] 없음)
+  apiConnected: boolean;
+  // ★ 변경 (#98): 주소 ?temple= 의 사찰 번호 (소문자, 없으면 빈 글자) → 고른 줄 표시
+  // searchQuery: [상세] 를 눌러도 유지할 검색 조건
+  selectedTempleId: string;
+  searchQuery: Record<string, string>;
 }>;
 
 // 표 맨 위 칸 이름들 (순서 = 화면에 보이는 순서, Figma 와 같음). 마지막 "관리"는 버튼 칸
@@ -78,9 +92,9 @@ const badgeNormalClassName = `${badgeBaseClassName} border border-border text-in
 // 표 안 작은 버튼의 공통 모양 (테두리 + 작은 글자). 마우스를 올리면 연한 배경 (#20 과 같음)
 const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60";
-// ★ 변경 (2026-12-03): [상세] 를 눌러도 아무 일이 없어 "누를 수 있는 것처럼" 보이던 문제 → 누를 수 없게(disabled) + 이유
-// ★ 변경 (2026-12-08 — 화면 메모 정리 #60): 원래 "관리자용 사찰 상세 화면은 아직 없어요 (Figma 에 없음, 팀 확인 필요)"
-const DETAIL_NOT_READY = "사찰 상세 화면은 준비 중이에요.";
+// ★ 변경 (2026-12-11, #98): [상세] 잠금 이유 — 이제 상세가 있으므로 "준비 중" 대신 "서버 목록일 때만"
+//   (예전: "사찰 상세 화면은 준비 중이에요." — 2026-12-03 · 12-08 #60)
+const DETAIL_UNAVAILABLE = "서버에서 사찰 목록을 불러온 경우 상세를 열 수 있습니다.";
 
 const actionHeaderClassName =
   "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
@@ -88,7 +102,12 @@ const actionCellClassName =
   "sticky right-0 z-10 bg-surface px-3 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
 
 // 이름 붙여 내보내기: 페이지에서 import { AdminTempleTable } 로 가져다 씁니다.
-export function AdminTempleTable({ temples }: AdminTempleTableProps) {
+export function AdminTempleTable({
+  temples,
+  apiConnected,
+  selectedTempleId,
+  searchQuery,
+}: AdminTempleTableProps) {
   return (
     // 흰 카드 상자 (검색줄과 같은 모양): 테두리, 둥근 모서리, 안쪽 여백 20px
     // section + aria-labelledby: 아래 h2 제목(id)을 이 영역의 이름으로 씀 (화면 읽기 프로그램용)
@@ -102,11 +121,12 @@ export function AdminTempleTable({ temples }: AdminTempleTableProps) {
       </h2>
 
       {/* ── 표 ── */}
-      {/* ★ 변경 (2026-12-05, 새 Admin #42): [상세] 이유를 화면 읽기 프로그램에 — aria-description 은 button 에서 지원되지 않아(lint 경고) */}
-      {/* 버튼들이 aria-describedby 로 이 숨은 글자(sr-only)를 가리킴 */}
-      <span id="admin-temple-detail-note" className="sr-only">
-        {DETAIL_NOT_READY}
-      </span>
+      {/* [상세] 잠금 이유를 화면 읽기 프로그램에 (aria-describedby 로 가리킴, 2026-12-05 #42). ★ 변경 (#98): 임시 목록일 때만 */}
+      {!apiConnected && (
+        <span id="admin-temple-detail-note" className="sr-only">
+          {DETAIL_UNAVAILABLE}
+        </span>
+      )}
 
       <p className="mb-2 text-label-12 text-muted md:hidden">
         오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
@@ -193,19 +213,44 @@ export function AdminTempleTable({ temples }: AdminTempleTableProps) {
                 {/* 등록일 (DDL createdAt) */}
                 <td className="px-3 py-3 whitespace-nowrap">{temple.createdAt}</td>
                 <td className={actionCellClassName}>
-                  {/* [상세] (모양만). 관리자용 사찰 상세 화면이 Figma 에 없어 이동할 곳이 아직 없음 */}
-                  {/* type="button": 눌러도 화면이 새로고침되지 않는 보통 버튼 */}
-                  {/* [상태 변경] 은 만들지 않음 — 위 설명 블록 참고 (DDL TEM-S-006) */}
-                  {/* ★ 변경: disabled + title(마우스를 올리면 이유) + aria-describedby(표 위 숨은 글자) — ★ 변경 (2026-12-05, 새 Admin #42) */}
-                  <button
-                    type="button"
-                    disabled
-                    title={DETAIL_NOT_READY}
-                    aria-describedby="admin-temple-detail-note"
-                    className={smallButtonClassName}
-                  >
-                    상세
-                  </button>
+                  {/* ★ 변경 (2026-12-11, #98): 서버 목록 → [상세](링크) + [운영 중지] / 임시 목록 → 잠긴 [상세] */}
+                  {/* [상세] 링크: 검색 조건 + temple=<번호>, #temple-detail 로 상세 칸까지 내려감. prefetch={false}: 누를 때만 조회 */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {apiConnected ? (
+                      <>
+                        <Link
+                          href={{
+                            pathname: "/operators/temples",
+                            query: { ...searchQuery, temple: temple.id },
+                            hash: "temple-detail",
+                          }}
+                          prefetch={false}
+                          aria-current={
+                            selectedTempleId === temple.id.toLowerCase() ? "true" : undefined
+                          }
+                          aria-label={`${temple.name} 사찰 상세`}
+                          className={smallButtonClassName}
+                        >
+                          상세
+                        </Link>
+                        <AdminTempleSuspendControl
+                          templeId={temple.id}
+                          templeName={temple.name}
+                          canSuspend={temple.status === "ACTIVE" && !temple.statusChanging}
+                        />
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        title={DETAIL_UNAVAILABLE}
+                        aria-describedby="admin-temple-detail-note"
+                        className={smallButtonClassName}
+                      >
+                        상세
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
