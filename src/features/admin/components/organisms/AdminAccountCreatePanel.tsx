@@ -50,10 +50,12 @@ export type AdminAccountDraft = Readonly<{
 }>;
 
 // 받는 값: 안내 글 / 칸을 비울 때 바뀌는 키 / 추가하면 부를 함수
+// ★ 변경 (2026-12-14, #113): + lockedReason — 있으면 입력칸 · [추가]를 잠그고 이유를 보여 줌 (관리자 추가 API 없음)
 type AdminAccountCreatePanelProps = Readonly<{
   message: AccountMessage | null;
   formKey: number;
   onCreate: (draft: AdminAccountDraft) => void;
+  lockedReason?: string;
 }>;
 
 // 역할·상태 선택 순서
@@ -69,6 +71,7 @@ export function AdminAccountCreatePanel({
   message,
   formKey,
   onCreate,
+  lockedReason,
 }: AdminAccountCreatePanelProps) {
   // [추가]: 네 칸을 읽어 위쪽에 넘김. 빈칸 검사는 묶음 부품
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -96,53 +99,66 @@ export function AdminAccountCreatePanel({
         관리자 추가
       </h2>
 
+      {/* ★ 변경 (#113): 잠긴 이유 */}
+      {lockedReason && (
+        <p id="admin-account-create-locked-note" className="text-label-12 text-muted">
+          {lockedReason}
+        </p>
+      )}
       {/* key 가 바뀌면 form 이 다시 그려져 칸이 비워짐 */}
       <form key={formKey} className="flex flex-col gap-3" onSubmit={handleSubmit}>
-        {/* 이메일 칸. label 로 감싸서 글자를 눌러도 칸에 커서가 감. maxLength 255 = DDL admins.email VARCHAR(255) */}
-        <label className="flex flex-col gap-1 text-label-12 text-muted">
-          이메일
-          <input
-            name="email"
-            type="email"
-            maxLength={255}
-            autoComplete="off"
-            className={fieldClassName}
-          />
-        </label>
-        {/* 이름 칸. maxLength 100 = DDL admins.name VARCHAR(100) */}
-        <label className="flex flex-col gap-1 text-label-12 text-muted">
-          이름
-          <input name="name" type="text" maxLength={100} className={fieldClassName} />
-        </label>
-        {/* 역할 선택. 처음 값 = ADMIN (관리자) */}
-        <label className="flex flex-col gap-1 text-label-12 text-muted">
-          역할
-          <select name="role" defaultValue="ADMIN" className={fieldClassName}>
-            {roleOptions.map((role) => (
-              <option key={role} value={role}>
-                {adminRoleLabels[role]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {/* 계정 상태 선택. 처음 값 = ACTIVE (활성). DDL 상태 3가지 모두 고를 수 있음 */}
-        <label className="flex flex-col gap-1 text-label-12 text-muted">
-          계정 상태
-          <select name="status" defaultValue="ACTIVE" className={fieldClassName}>
-            {statusOptions.map((status) => (
-              <option key={status} value={status}>
-                {adminAccountStatusLabels[status]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {/* [추가]: type="submit" 이라 누르면 위 form 의 onSubmit(handleSubmit) 이 불림. 딥그린 주요 버튼 */}
-        <button
-          type="submit"
-          className="rounded-md bg-primary px-4 py-2.5 text-label-14 font-bold whitespace-nowrap text-white hover:bg-primary-hover"
+        {/* ★ 변경 (#113): fieldset disabled — 잠기면 안의 칸 · 버튼이 모두 눌리지 않음 */}
+        <fieldset
+          disabled={Boolean(lockedReason)}
+          aria-describedby={lockedReason ? "admin-account-create-locked-note" : undefined}
+          className="flex min-w-0 flex-col gap-3"
         >
-          추가
-        </button>
+          {/* 이메일 칸. label 로 감싸서 글자를 눌러도 칸에 커서가 감. maxLength 255 = DDL admins.email VARCHAR(255) */}
+          <label className="flex flex-col gap-1 text-label-12 text-muted">
+            이메일
+            <input
+              name="email"
+              type="email"
+              maxLength={255}
+              autoComplete="off"
+              className={fieldClassName}
+            />
+          </label>
+          {/* 이름 칸. maxLength 100 = DDL admins.name VARCHAR(100) */}
+          <label className="flex flex-col gap-1 text-label-12 text-muted">
+            이름
+            <input name="name" type="text" maxLength={100} className={fieldClassName} />
+          </label>
+          {/* 역할 선택. 처음 값 = ADMIN (관리자) */}
+          <label className="flex flex-col gap-1 text-label-12 text-muted">
+            역할
+            <select name="role" defaultValue="ADMIN" className={fieldClassName}>
+              {roleOptions.map((role) => (
+                <option key={role} value={role}>
+                  {adminRoleLabels[role]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {/* 계정 상태 선택. 처음 값 = ACTIVE (활성). DDL 상태 3가지 모두 고를 수 있음 */}
+          <label className="flex flex-col gap-1 text-label-12 text-muted">
+            계정 상태
+            <select name="status" defaultValue="ACTIVE" className={fieldClassName}>
+              {statusOptions.map((status) => (
+                <option key={status} value={status}>
+                  {adminAccountStatusLabels[status]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {/* [추가]: type="submit" 이라 누르면 위 form 의 onSubmit(handleSubmit) 이 불림. 딥그린 주요 버튼 */}
+          <button
+            type="submit"
+            className="rounded-md bg-primary px-4 py-2.5 text-label-14 font-bold whitespace-nowrap text-white hover:bg-primary-hover"
+          >
+            추가
+          </button>
+        </fieldset>
       </form>
 
       {/* 안내가 있을 때만. 빨강 = 입력 문제, 보통 글자 = 화면에서만 반영 */}
