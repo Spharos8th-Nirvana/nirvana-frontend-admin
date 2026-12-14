@@ -4,6 +4,10 @@
  * 화면: 관리자 공지 관리 (/notices) 의 "공지 목록" 묶음 (고정 상태를 기억하는 곳)
  * ─────────────────────────────────────────────────────────────
  *
+ * ★ 변경 (#117): 상단 고정을 1차에서 빼면서 기억 상자(useState)와 고정 정렬을 없앴습니다.
+ *   이제 서버에서 받은 공지 목록(최근 순)을 표에 그대로 넘기는 Server Component 입니다.
+ *   아래 설명 중 고정·기억 상자 내용은 1차 이전 기준입니다.
+ *
  * [이 파일은 무엇인가]
  * - 공지 목록 표를 감싸고, 각 공지의 "상단 고정" 여부를 이 파일 한 곳에서만 기억합니다. (학교 비유: 선생님)
  *   표는 [상단 고정]/[고정 해제]가 눌리면 알리기만 합니다.
@@ -31,56 +35,17 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-// 이 파일은 Client Component 라는 표시 (맨 위 코드 줄)
-"use client";
-
-// 기억 상자
-import { useState } from "react";
-// 공지 모양
+// 공지 한 개 모양 (모양만 쓰므로 import type)
 import type { AdminNotice } from "@/features/admin/types/admin-notice";
 // 공지 목록 표
 import { AdminNoticeTable } from "@/features/admin/components/organisms/AdminNoticeTable";
 
-// 받는 값: notices = 공지 목록
+// 이 부품이 받는 값: notices = 걸러진 공지 목록(최근 순), searchSuffix = 지금 검색 조건 글자
 type AdminNoticesTemplateProps = Readonly<{
   notices: AdminNotice[];
-  // ★ 변경 (2026-12-04, Admin #10): 지금 검색 조건을 주소 뒤 글자로 ("?keyword=…" 또는 "") — 표에 그대로 넘김
   searchSuffix: string;
 }>;
 
-// 이름 붙여 내보내기
 export function AdminNoticesTemplate({ notices, searchSuffix }: AdminNoticesTemplateProps) {
-  // 공지 목록을 기억 (고정을 바꾸면 이 목록을 새로 만들어 넣음)
-  const [noticeList, setNoticeList] = useState<AdminNotice[]>(notices);
-
-  // [상단 고정]/[고정 해제]가 눌리면: 그 공지만 pinned 를 뒤집은 새 목록으로 바꿈
-  function handleTogglePin(target: AdminNotice) {
-    setNoticeList((current) =>
-      current.map((notice) =>
-        notice.id === target.id
-          ? // 고정 → 해제면 종료일도 지움 / 해제 → 고정이면 종료일 없이(계속) 고정
-            { ...notice, pinned: !notice.pinned, pinnedUntil: undefined }
-          : notice,
-      ),
-    );
-  }
-
-  // 표에 넘길 순서: 고정이 앞, 그 안에서는 작성일이 늦은 것이 앞
-  // [...noticeList]: 원래 목록을 건드리지 않게 복사한 뒤 정렬
-  const sortedNotices = [...noticeList].sort((a, b) => {
-    // 고정 여부가 다르면 고정인 것을 앞으로
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-    // "2026.11.30" 모양은 글자 순서 = 날짜 순서 → 큰 것(최신)이 앞
-    return b.createdAt.localeCompare(a.createdAt);
-  });
-
-  // 표 하나만 그림
-  // ★ 변경 (2026-12-04, Admin #10): searchSuffix 를 표에 전달 (작성·수정 링크 주소 뒤에 붙음)
-  return (
-    <AdminNoticeTable
-      notices={sortedNotices}
-      searchSuffix={searchSuffix}
-      onTogglePin={handleTogglePin}
-    />
-  );
+  return <AdminNoticeTable notices={notices} searchSuffix={searchSuffix} />;
 }

@@ -11,6 +11,10 @@
  *     · notice 를 안 받으면 = 새 공지 작성: 빈 칸으로 시작, 버튼 글자 "등록"
  *     · notice 를 받으면   = 공지 수정: 그 공지의 값이 칸에 채워진 채 시작, 버튼 글자 "수정"
  *
+ * ★ 변경 (#117): [등록]/[수정]이 실제로 저장합니다 (actions/admin-notice-actions.ts → community NOTICE 게시판).
+ *   저장에 성공하면 공지 목록(listHref)으로 이동합니다. 이미지 칸·예약 공개·상단 고정은 1차에서 뺐습니다.
+ *   아래 [화면 안에서만 반응하는 것]·[빠진 칸 검사] 중 이미지·예약·고정 설명은 1차 이전 기준입니다.
+ *
  * [화면 안에서만 반응하는 것] — 저장·업로드 없음 (API 확정 후 별도 Issue)
  * - 입력칸: 쓰는 대로 바뀜 / 이미지: 고르면 미리 보기, 대표 지정·빼기
  * - [미리보기]: 누르면 아래에 미리보기 카드가 열리고 다시 누르면 닫힘
@@ -53,142 +57,67 @@
 
 // 화면 이동 링크 (Next.js 공용)
 import Link from "next/link";
-// 기억 상자
-import { useState } from "react";
-// 공지 모양 (수정할 공지를 받을 때)
+// ★ 변경 (#117): 저장 뒤 목록으로 이동
+import { useRouter } from "next/navigation";
+// 기억 상자 / ★ 변경 (#117): 저장 중 표시
+import { useState, useTransition } from "react";
+// ★ 변경 (#117): 저장 Server Action
+import { saveNoticeAction } from "@/features/admin/actions/admin-notice-actions";
 import type { AdminNotice } from "@/features/admin/types/admin-notice";
-// 입력값·이미지 모양
-import type {
-  AdminNoticeFormImage,
-  AdminNoticeFormValues,
-} from "@/features/admin/types/admin-notice-form";
-// 글자·고르기 입력칸 묶음
+import type { AdminNoticeFormValues } from "@/features/admin/types/admin-notice-form";
 import { AdminNoticeEditorFields } from "@/features/admin/components/organisms/AdminNoticeEditorFields";
-// 이미지 첨부 칸
-import { AdminNoticeImageField } from "@/features/admin/components/organisms/AdminNoticeImageField";
-// 미리보기 카드
 import { AdminNoticePreview } from "@/features/admin/components/organisms/AdminNoticePreview";
-// ★ 변경 (2026-12-05, 새 Admin #38): 저장하지 않고 나갈 때 경고 도우미
 import { useUnsavedChangesWarning } from "@/features/admin/utils/use-unsaved-changes-warning";
 
-// 이 부품이 받는 값: notice = 수정할 공지 (새로 쓸 때는 안 넘김)
+// 이 부품이 받는 값: listHref = [취소]·저장 뒤 돌아갈 목록 주소, notice = 수정할 공지 (작성이면 없음)
 type AdminNoticeEditorTemplateProps = Readonly<{
-  // ★ 변경 (2026-12-04, Admin #10): [취소]가 돌아갈 목록 주소 (예 "/notices?keyword=환불", 조건이 없으면 "/notices")
   listHref: string;
   notice?: AdminNotice;
 }>;
 
-// 안내 글 하나: kind = error(빨강, 빠진 칸) / info(보통, 저장 안내), text = 보여 줄 글
+// 버튼 줄 왼쪽 안내 글: error = 빨간 글자, info = 흐린 글자
 type EditorMessage = Readonly<{
   kind: "error" | "info";
   text: string;
 }>;
 
-// ★ 변경 (2026-12-07 — 화면 메모 정리): 말투만 관리자용으로 다듬음 (뺀 줄 없음)
-// 화면 아래 규칙 안내 (Figma 아래 메모를 화면용으로 나눔)
+// 아래 규칙 안내 (관리자용)
+// ★ 변경 (#117): 사진·상단 고정 안내 → 실제 저장 규칙 안내
 const ruleNotes = [
   "등록과 수정이 같은 화면입니다 (수정할 때는 기존 값이 채워짐)",
-  "사진은 본문과 함께 보이고, 대표 사진을 지정할 수 있습니다.",
-  "상단 고정은 종료일이 지나면 자동으로 해제됩니다.",
+  "즉시 게시한 공지는 커뮤니티 공지사항에 바로 보입니다.",
+  "직접 쓴 공지만 수정할 수 있습니다.",
+  "사진 첨부와 상단 고정은 준비 중입니다.",
 ];
 
-// 화면 도우미: 목록 데이터의 날짜 글자("2026.12.31")를 날짜 입력칸 글자("2026-12-31")로 바꿈. 없으면 빈 글자
-// slice(0, 10): 앞 10글자(날짜 부분)만, replace(/\./g, "-"): 점을 모두 줄표로
-const toDateInputValue = (text?: string) => (text ? text.slice(0, 10).replace(/\./g, "-") : "");
-
-// 화면 도우미: "2026.12.01 09:00" → "2026-12-01T09:00" (날짜+시각 입력칸 글자). 없으면 빈 글자
-// slice(11, 16): 시각 부분 "09:00" 만
-const toDateTimeInputValue = (text?: string) =>
-  text ? `${toDateInputValue(text)}T${text.slice(11, 16)}` : "";
-
-// 처음 입력값 상자를 만듭니다: 수정이면 그 공지의 값, 작성이면 빈 값
+// 처음 입력값: 작성이면 빈 칸, 수정이면 그 공지의 값
 function createInitialValues(notice?: AdminNotice): AdminNoticeFormValues {
-  // 새 공지: 즉시 게시, 모두 빈 칸, 고정 끔, 이미지 없음
   if (notice === undefined) {
-    return {
-      title: "",
-      status: "PUBLISHED",
-      scheduledAt: "",
-      pinned: false,
-      pinnedUntil: "",
-      content: "",
-      images: [],
-    };
+    return { title: "", status: "PUBLISHED", content: "" };
   }
-  // 수정: 공지 값을 칸에 맞는 글자 모양으로 채움. 이미지는 임시 데이터에 없어서 빈 목록 (API 확정 후 연결)
-  return {
-    title: notice.title,
-    status: notice.status,
-    scheduledAt: toDateTimeInputValue(notice.scheduledAt),
-    pinned: notice.pinned,
-    pinnedUntil: toDateInputValue(notice.pinnedUntil),
-    // content 가 없는 공지는 빈 칸으로
-    content: notice.content ?? "",
-    images: [],
-  };
+  return { title: notice.title, status: notice.status, content: notice.content ?? "" };
 }
 
-// 이름 붙여 내보내기
 export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEditorTemplateProps) {
-  // 수정 화면인지 (notice 가 있으면 수정)
+  const router = useRouter();
   const isEdit = notice !== undefined;
-  // 입력값 상자를 기억. useState(함수): 처음 한 번만 createInitialValues 를 실행해 처음 값으로 씀
+  // ★ 변경 (#117): 이미 게시한 공지는 게시 방식을 바꿀 수 없음
+  const statusLocked = notice?.status === "PUBLISHED";
   const [values, setValues] = useState<AdminNoticeFormValues>(() => createInitialValues(notice));
-  // ★ 변경 (2026-12-05, 새 Admin #38): 처음 값을 따로 기억 (비교 기준 — 한 번 만든 뒤 바뀌지 않음)
   const [initialValues] = useState<AdminNoticeFormValues>(() => createInitialValues(notice));
-  // ★ 변경: 칸 값(사진 목록 포함)을 글자로 바꿔 처음 값과 비교 → 하나라도 다르면 "저장하지 않은 변경 있음"
   const hasUnsavedChanges = JSON.stringify(values) !== JSON.stringify(initialValues);
-  // ★ 변경: 변경이 있을 때만 나가기 전에 확인 (탭 닫기 · 새로고침 · [취소] · 메뉴)
   useUnsavedChangesWarning(hasUnsavedChanges);
-  // [미리보기] 카드가 열려 있는지
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  // 버튼 줄에 보여 줄 안내 글 (없으면 null)
   const [message, setMessage] = useState<EditorMessage | null>(null);
+  // ★ 변경 (#117): 저장 중이면 버튼을 잠금
+  const [isSaving, startSaving] = useTransition();
 
-  // 입력칸이 바뀌면: 바뀐 칸만 덮어쓴 새 상자로 바꾸고, 예전 안내 글은 지움
   function handleChange(patch: Partial<AdminNoticeFormValues>) {
     setValues((current) => ({ ...current, ...patch }));
     setMessage(null);
   }
 
-  // 이미지 파일을 고르면: 파일마다 "미리 보기 임시 주소"를 만들어 목록 뒤에 붙임 (서버로 보내지 않음)
-  function handleAddFiles(files: File[]) {
-    // URL.createObjectURL: 이 브라우저 안에서만 파일을 보여 주는 임시 주소(blob:…)를 만듦
-    // crypto.randomUUID(): 칸마다 다른 구분 값
-    const added: AdminNoticeFormImage[] = files.map((file) => ({
-      id: crypto.randomUUID(),
-      name: file.name,
-      previewUrl: URL.createObjectURL(file),
-    }));
-    setValues((current) => ({ ...current, images: [...current.images, ...added] }));
-    setMessage(null);
-  }
-
-  // 이미지를 눌러 대표로 지정하면: 그 이미지를 맨 앞으로 옮김 (맨 앞 = 대표)
-  function handleSelectCover(imageId: string) {
-    setValues((current) => {
-      // 눌린 이미지 찾기 (없으면 아무것도 안 바꿈)
-      const target = current.images.find((image) => image.id === imageId);
-      if (target === undefined) return current;
-      return {
-        ...current,
-        images: [target, ...current.images.filter((image) => image.id !== imageId)],
-      };
-    });
-  }
-
-  // 이미지 [×]를 누르면: 임시 주소를 풀어 주고(메모리 정리) 목록에서 뺌
-  // (이 화면을 떠날 때 남은 임시 주소는 브라우저가 페이지를 닫으면서 같이 정리합니다)
-  function handleRemoveImage(imageId: string) {
-    const target = values.images.find((image) => image.id === imageId);
-    if (target !== undefined) URL.revokeObjectURL(target.previewUrl);
-    setValues((current) => ({
-      ...current,
-      images: current.images.filter((image) => image.id !== imageId),
-    }));
-  }
-
-  // [등록]/[수정]을 누르면: 빠진 칸이 있는지 보고 안내 글을 정함 (저장은 안 함)
+  // [등록]/[수정]: 빠진 칸 검사 → 서버에 저장 → 성공하면 목록으로
   function handleSubmit() {
     // trim(): 앞뒤 빈칸을 뺀 글자. 빈칸만 쓴 것도 "비었다"고 봄
     if (values.title.trim() === "") {
@@ -199,16 +128,15 @@ export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEdito
       setMessage({ kind: "error", text: "내용을 입력해 주세요." });
       return;
     }
-    if (values.status === "SCHEDULED" && values.scheduledAt === "") {
-      setMessage({ kind: "error", text: "예약 공개 일시를 선택해 주세요." });
-      return;
-    }
-    // 모두 채웠음: 저장은 아직 없다고 알림
-    setMessage({
-      kind: "info",
-      // ★ 변경 (2026-12-07 — 버튼 안내 글 정리): 개발 상태 안내 "지금은 화면만 만든 단계라 … 저장되지는 않습니다" 는 화면에서 뺌 (API 연결 전이라 실제로는 아직 저장 안 됨)
-      // ★ 변경 (2026-12-08 — PR #64 리뷰 반영): 저장 API 연결 전이라 실제 서비스에 반영되지 않는다는 사실을 함께 안내 (미현 님 리뷰: 운영자가 실제로 반영됐다고 오해할 수 있음)
-      text: "입력을 확인했습니다. 실제 서비스에는 아직 반영되지 않습니다.",
+    setMessage({ kind: "info", text: "저장하고 있어요…" });
+    startSaving(async () => {
+      const result = await saveNoticeAction({ postUuid: notice?.id, ...values });
+      if (!result.ok) {
+        setMessage({ kind: "error", text: result.message });
+        return;
+      }
+      setMessage({ kind: "info", text: "저장했습니다. 목록으로 이동합니다." });
+      router.push(listHref);
     });
   }
 
@@ -226,15 +154,11 @@ export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEdito
         }}
         className="flex flex-col gap-6 rounded-xl border border-border bg-surface p-6"
       >
-        {/* 글자·고르기 입력칸 6개 */}
-        <AdminNoticeEditorFields values={values} onChange={handleChange} />
-
-        {/* 이미지 첨부 칸 */}
-        <AdminNoticeImageField
-          images={values.images}
-          onAddFiles={handleAddFiles}
-          onSelectCover={handleSelectCover}
-          onRemove={handleRemoveImage}
+        {/* 글자·고르기 입력칸 3개 (★ 변경 #117: 이미지 칸은 2차) */}
+        <AdminNoticeEditorFields
+          values={values}
+          statusLocked={statusLocked}
+          onChange={handleChange}
         />
 
         {/* ── 버튼 줄: 왼쪽 안내 글, 오른쪽 [미리보기] [취소] [등록/수정] ── */}
@@ -259,18 +183,19 @@ export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEdito
 
           {/* 취소: 목록으로. 글자색·테두리는 바깥 span 에 (링크는 색을 물려받음), 누르는 면은 Link 가 꽉 채움 */}
           <span className="rounded-md border border-border bg-white text-ink hover:bg-subtle">
-            {/* ★ 변경 (2026-12-04, Admin #10): "/notices" → listHref (같은 검색 결과의 목록으로 돌아감) */}
             <Link href={listHref} className="block px-4 py-2.5 text-label-13 font-bold">
               취소
             </Link>
           </span>
 
           {/* 등록(새 공지) / 수정(기존 공지). type="submit": 눌리면 위 form 의 onSubmit 이 불림 */}
+          {/* ★ 변경 (#117): 저장 중이면 잠금 */}
           <button
             type="submit"
-            className="rounded-md bg-primary px-5 py-2.5 text-label-13 font-bold text-white hover:bg-primary-hover"
+            disabled={isSaving}
+            className="rounded-md bg-primary px-5 py-2.5 text-label-13 font-bold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isEdit ? "수정" : "등록"}
+            {isSaving ? "저장 중" : isEdit ? "수정" : "등록"}
           </button>
         </div>
       </form>

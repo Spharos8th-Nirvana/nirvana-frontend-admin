@@ -234,15 +234,15 @@ export function parseNoticeSearch(params: AdminSearchParams) {
     keyword: readParam(params, "keyword"),
     // 게시 상태 3가지 + HIDDEN(숨김 — DDL hidden 칸)
     status: pickParam(params, "status", [...codesOf(adminNoticeStatusLabels), "HIDDEN"] as const),
-    pinned: pickParam(params, "pinned", ["PINNED", "NOT_PINNED"] as const),
+    // ★ 변경 (#117): pinned(상단 고정) 조건을 뺌 — 고정 여부를 읽을 API 없음
   };
 }
 
 /** 작성·수정 화면을 오갈 때 적용된 공지 검색 조건을 유지합니다. */
 // ★ 변경 (2026-12-04, Admin #10 — 목록 복귀 때 검색 조건 유지):
-//   정리된 공지 검색 조건 → 주소 뒤에 붙일 글자 "?keyword=…&status=…&pinned=…" 를 만듭니다.
+//   정리된 공지 검색 조건 → 주소 뒤에 붙일 글자 "?keyword=…&status=…" 를 만듭니다.
 //   목록 → 작성/수정 → [취소]·위치 링크로 돌아올 때 이 글자를 붙여, 다시 검색하지 않아도 같은 목록이 보이게 합니다.
-//   parse 를 거친 값만 받으므로 상태·고정은 정해진 코드만 들어오고, 검색어는 URLSearchParams 가 주소용 글자로 바꿔 줍니다.
+//   parse 를 거친 값만 받으므로 상태는 정해진 코드만 들어오고, 검색어는 URLSearchParams 가 주소용 글자로 바꿔 줍니다.
 export function noticeSearchSuffix(search: AdminNoticeSearch) {
   // 빈 조건("" = 전체)은 빼고 남은 조건만 주소 조건으로 (빈 칸까지 붙이면 주소가 지저분해짐)
   const query = new URLSearchParams(Object.entries(search).filter(([, value]) => value !== ""));
@@ -255,8 +255,6 @@ export function filterNotices(rows: AdminNotice[], s: AdminNoticeSearch) {
     if (s.status === "HIDDEN" && !row.hidden) return false;
     if (s.status !== "" && s.status !== "HIDDEN" && (row.hidden || row.status !== s.status))
       return false;
-    if (s.pinned === "PINNED" && !row.pinned) return false;
-    if (s.pinned === "NOT_PINNED" && row.pinned) return false;
     // 검색어: 공지 제목
     return hasText(s.keyword, row.title);
   });

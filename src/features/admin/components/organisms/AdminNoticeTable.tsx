@@ -62,21 +62,17 @@ type AdminNoticeTableProps = Readonly<{
   notices: AdminNotice[];
   // ★ 변경 (2026-12-04, Admin #10): 지금 검색 조건을 주소 뒤 글자로 ("?keyword=…" 또는 "") — 작성·수정 링크에 붙임
   searchSuffix: string;
-  onTogglePin: (notice: AdminNotice) => void;
 }>;
 
 // 표 칸 이름 (Figma 순서)
-const columnTitles = ["고정", "제목", "게시 상태", "고정 종료일", "작성일", "관리"];
+// ★ 변경 (#117): "고정"·"고정 종료일" 칸을 뺌 (고정 여부를 읽을 API 없음), "작성일" → "게시일" (API는 게시 시각만 줌)
+const columnTitles = ["제목", "게시 상태", "게시일", "관리"];
 
 // 배지 공통 모양 / 진한 배지 / 테두리 배지
 const badgeBaseClassName =
   "inline-block rounded-full px-2.5 py-0.5 text-label-12 whitespace-nowrap";
 const badgeStrongClassName = `${badgeBaseClassName} bg-primary text-white`;
 const badgeNormalClassName = `${badgeBaseClassName} border border-border text-ink`;
-
-// 표 안 작은 버튼 모양 (disabled 면 흐리게)
-const smallButtonClassName =
-  "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40";
 
 // 좁은 화면에서도 오른쪽 관리 칸이 카드 안에 남도록 붙임
 const actionHeaderClassName =
@@ -85,7 +81,7 @@ const actionCellClassName =
   "sticky right-0 z-10 bg-surface px-3 py-3 shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
 
 // 이름 붙여 내보내기
-export function AdminNoticeTable({ notices, searchSuffix, onTogglePin }: AdminNoticeTableProps) {
+export function AdminNoticeTable({ notices, searchSuffix }: AdminNoticeTableProps) {
   return (
     // 흰 카드 상자 + 영역 이름
     <section
@@ -151,10 +147,6 @@ export function AdminNoticeTable({ notices, searchSuffix, onTogglePin }: AdminNo
             )}
             {notices.map((notice) => (
               <tr key={notice.id} className="border-b border-border">
-                {/* 고정: 고정이면 진한 "고정" 배지, 아니면 "-" */}
-                <td className="px-3 py-3">
-                  {notice.pinned ? <span className={badgeStrongClassName}>고정</span> : "-"}
-                </td>
                 {/* 제목 (넓게) */}
                 <td className="min-w-48 px-3 py-3">{notice.title}</td>
                 {/* 게시 상태: 숨김이면 진하게 "숨김", 아니면 상태 이름표 (테두리) */}
@@ -165,37 +157,43 @@ export function AdminNoticeTable({ notices, searchSuffix, onTogglePin }: AdminNo
                       : adminNoticeStatusLabels[notice.status]}
                   </span>
                 </td>
-                {/* 고정 종료일: 고정 아니면 "-", 고정인데 날짜 없으면 "계속" (DDL pinnedUntil NULL = 계속 고정) */}
+                {/* 게시일 (★ 변경 #117: 작성일 → 게시일, 임시저장 글은 "-") */}
                 <td className="px-3 py-3 whitespace-nowrap tabular-nums">
-                  {notice.pinned ? (notice.pinnedUntil ?? "계속") : "-"}
+                  {notice.publishedAt ?? "-"}
                 </td>
-                {/* 작성일 */}
-                <td className="px-3 py-3 whitespace-nowrap tabular-nums">{notice.createdAt}</td>
-                {/* 관리 버튼 두 개. 좁은 화면에서는 오른쪽에 붙어 있음 */}
+                {/* 관리 버튼. 좁은 화면에서는 오른쪽에 붙어 있음 (★ 변경 #117: 상단 고정 버튼을 뺌) */}
                 <td className={actionCellClassName}>
                   <div className="flex gap-2">
-                    {/* 고정이면 [고정 해제], 아니면 [상단 고정] — 누르면 위에 알림 */}
-                    <button
-                      type="button"
-                      onClick={() => onTogglePin(notice)}
-                      className={smallButtonClassName}
-                    >
-                      {notice.pinned ? "고정 해제" : "상단 고정"}
-                    </button>
-                    {/* ★ 변경: 눌리지 않던 [수정] 버튼 → 새 탭에서 이 공지의 수정 화면을 여는 링크 (주소에 공지 id 가 들어감) */}
-                    {/* 바깥 span 이 테두리·글자색을 주고 Link 는 물려받음 */}
-                    <span className="rounded-md border border-border text-ink hover:bg-subtle">
-                      {/* ★ 변경 (2026-12-04, Admin #10): 수정 주소 뒤에 검색 조건을 붙임 → 수정 화면의 [취소]·위치 링크가 같은 목록으로 */}
-                      <Link
-                        href={`/notices/${notice.id}/edit${searchSuffix}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`${notice.title} 수정`}
-                        className="block px-3 py-1.5 text-label-12 whitespace-nowrap"
+                    {/* ★ 변경 (#117): community 수정 API는 작성자 본인만 허용 → 내 공지(숨김 아님)만 [수정] 링크 */}
+                    {notice.mine && !notice.hidden ? (
+                      <>
+                        {/* ★ 변경: 눌리지 않던 [수정] 버튼 → 새 탭에서 이 공지의 수정 화면을 여는 링크 (주소에 공지 id 가 들어감) */}
+                        {/* 바깥 span 이 테두리·글자색을 주고 Link 는 물려받음 */}
+                        <span className="rounded-md border border-border text-ink hover:bg-subtle">
+                          {/* ★ 변경 (2026-12-04, Admin #10): 수정 주소 뒤에 검색 조건을 붙임 → 수정 화면의 [취소]·위치 링크가 같은 목록으로 */}
+                          <Link
+                            href={`/notices/${notice.id}/edit${searchSuffix}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`${notice.title} 수정`}
+                            className="block px-3 py-1.5 text-label-12 whitespace-nowrap"
+                          >
+                            수정
+                          </Link>
+                        </span>
+                      </>
+                    ) : (
+                      <span
+                        title={
+                          notice.hidden
+                            ? "숨김 공지는 수정할 수 없습니다."
+                            : "다른 관리자가 쓴 공지입니다."
+                        }
+                        className="px-3 py-1.5 text-label-12 whitespace-nowrap text-muted"
                       >
-                        수정
-                      </Link>
-                    </span>
+                        {notice.hidden ? "숨김" : "다른 관리자"}
+                      </span>
+                    )}
                   </div>
                 </td>
               </tr>

@@ -6,14 +6,14 @@
  *
  * [이 파일은 무엇인가]
  * - 지금 입력칸에 적힌 값으로 공지가 대략 어떻게 보일지 보여 주는 카드입니다. [미리보기] 버튼을 눌렀을 때만 나타납니다.
- * - 보여 주기만 합니다. (제목, 게시 방식·고정 안내 줄, 내용, 첨부 이미지) 사용자 화면의 진짜 모양과는 다릅니다.
+ * - 보여 주기만 합니다. (제목, 게시 방식 줄, 내용 — ★ 변경 #117: 고정 안내·첨부 이미지는 뺌) 사용자 화면의 진짜 모양과는 다릅니다.
  *   사용자 쪽 공지 화면 디자인은 이 Issue 범위가 아니라서, 입력한 내용을 확인하는 용도의 간단한 모양입니다. (판단)
  *
  * [왜 organisms 인가]
- * - 제목 + 안내 줄 + 내용 + 이미지가 모여 "미리보기"라는 하나의 덩어리를 이루므로 organisms 에 둡니다.
+ * - 제목 + 안내 줄 + 내용이 모여 "미리보기"라는 하나의 덩어리를 이루므로 organisms 에 둡니다.
  *
  * [화면 배치]
- * - 카드 제목 "미리보기" → 공지 제목(크게) → 작은 글자 한 줄(게시 방식 · 예약 일시 · 고정 여부) → 내용 → 첨부 이미지 (맨 앞이 대표)
+ * - 카드 제목 "미리보기" → 공지 제목(크게) → 작은 글자 한 줄(게시 방식) → 내용
  * - 비어 있는 칸은 "(제목 없음)" "(내용 없음)" 처럼 흐린 안내 글로 보여 줍니다.
  *
  * [값의 출처]
@@ -41,24 +41,10 @@ type AdminNoticePreviewProps = Readonly<{
   values: AdminNoticeFormValues;
 }>;
 
-// 날짜 입력칸 글자("2026-12-01T09:00" 또는 "2026-12-31")를 목록 표와 같은 "2026.12.01 09:00" 모양으로 바꾸는 작은 함수
-// replace(/-/g, "."): 줄표를 모두 점으로, replace("T", " "): 날짜와 시각 사이 T 를 빈칸으로
-const toDisplayDate = (value: string) => value.replace(/-/g, ".").replace("T", " ");
-
 // 이름 붙여 내보내기
 export function AdminNoticePreview({ values }: AdminNoticePreviewProps) {
-  // 작은 글자 한 줄에 이어 붙일 조각들: 게시 방식, (예약이면) 예약 일시, (고정이면) 고정 안내
+  // ★ 변경 (#117): 예약 일시·상단 고정 안내를 뺌 (입력칸에서 빠짐). 게시 방식만 보여 줌
   const metaParts = [adminNoticePublishModeLabels[values.status]];
-  // 예약 공개이고 일시가 정해졌으면 "예약 2026.12.01 09:00"
-  if (values.status === "SCHEDULED" && values.scheduledAt) {
-    metaParts.push(`예약 ${toDisplayDate(values.scheduledAt)}`);
-  }
-  // 상단 고정이면 "상단 고정 ~ 2026.12.31" 또는 종료일이 없으면 "상단 고정 (계속)"
-  if (values.pinned) {
-    metaParts.push(
-      values.pinnedUntil ? `상단 고정 ~ ${toDisplayDate(values.pinnedUntil)}` : "상단 고정 (계속)",
-    );
-  }
 
   return (
     // 흰 카드 상자 + 영역 이름
@@ -79,7 +65,7 @@ export function AdminNoticePreview({ values }: AdminNoticePreviewProps) {
         >
           {values.title || "(제목 없음)"}
         </h3>
-        {/* 게시 방식 · 예약 · 고정 한 줄 */}
+        {/* 게시 방식 한 줄 */}
         <p className="text-label-12 text-muted">{metaParts.join(" · ")}</p>
         {/* 내용: whitespace-pre-wrap = 입력한 줄바꿈 그대로 보여 줌 */}
         <p
@@ -87,21 +73,7 @@ export function AdminNoticePreview({ values }: AdminNoticePreviewProps) {
         >
           {values.content || "(내용 없음)"}
         </p>
-        {/* 첨부 이미지가 있을 때만: 작은 그림들 (맨 앞이 대표) */}
-        {values.images.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {values.images.map((image, index) => (
-              // role="img" + aria-label: 배경 그림이라 화면 읽기 프로그램에 "그림"이라고 알려 주고 이름을 붙임
-              <div
-                key={image.id}
-                role="img"
-                aria-label={index === 0 ? `${image.name} (대표 이미지)` : image.name}
-                style={{ backgroundImage: `url(${image.previewUrl})` }}
-                className="size-24 rounded-md border border-border bg-cover bg-center"
-              />
-            ))}
-          </div>
-        )}
+        {/* ★ 변경 (#117): 첨부 이미지 미리보기를 뺌 (이미지 첨부는 2차) */}
       </div>
     </section>
   );
