@@ -10,10 +10,13 @@
  * [화면 배치 — Figma 왼쪽 가운데]
  * - 칸: 신청인 / 신청일 / API 확인 결과 / 관리자 승인 / [검토]
  * - [검토] 와 아래 "사찰 운영자 신청 관리에서 전체 보기" 는 /operators 로 이동 (검토 칸이 거기 있음)
+ *   ★ 변경 (2026-12-14, #111): 서버 목록이면 [검토] → /operators?application=<번호>#admin-operator-application-review
+ *   (그 신청의 검토 칸이 바로 열림). 예전에는 [검토] 4개가 모두 같은 /operators 첫 화면으로 가서 어떤 신청인지 다시 찾아야 했음
+ * - ★ 변경 (#111): 순서 = 처리할 일(대기) 먼저, 같은 상태끼리는 받은 순서(최근 신청이 위)
  * - Figma 손글씨: "등록번호 확인 후 관리자 승인으로 결정" → #20 과 같은 흐름 (API 확인 결과를 보고 관리자가 승인·반려)
  *
  * [값의 출처]
- * - 운영자 신청(#20)과 같은 임시 데이터 (data/admin-operator-applications.ts)
+ * - ★ 변경 (#111): 관리자 API 입점 신청 목록 (page.tsx 가 받음). 못 받으면 예전처럼 임시 데이터 + 안내 한 줄
  * - API 확인 결과는 DDL 2가지(조회 실패 · 고유번호 미지원)만. Figma 의 "확인 중 · 정보 불일치"는 DDL 에 없음 (#20 과 같은 판단, 확인 필요)
  * - 배지 모양도 #20 과 같게: 조회 실패·대기 = 진하게, 나머지 = 테두리
  *
@@ -40,9 +43,11 @@ import {
   type AdminOperatorApplication,
 } from "@/features/admin/types/admin-operator-application";
 
-// 받는 값: 운영자 신청 목록
+// 받는 값: 운영자 신청 목록 · ★ 변경 (#111): 서버 목록인지 · 서버 실패 안내(없으면 null)
 type AdminDashboardApplicationTableProps = Readonly<{
   applications: AdminOperatorApplication[];
+  apiConnected: boolean;
+  notice: string | null;
 }>;
 
 // 표 칸 이름 (Figma 순서, 마지막 빈 칸은 [검토])
@@ -65,7 +70,13 @@ const actionCellClassName =
 // 이름 붙여 내보내기
 export function AdminDashboardApplicationTable({
   applications,
+  apiConnected,
+  notice,
 }: AdminDashboardApplicationTableProps) {
+  // ★ 변경 (#111): 대기(PENDING) 먼저 — 대시보드에서 처리할 일을 바로 보이게. sort 는 같은 값끼리 원래 순서를 지킴
+  const rows = [...applications]
+    .sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING"))
+    .slice(0, MAX_ROWS);
   return (
     // 흰 카드 상자 + 영역 이름
     <section
@@ -77,6 +88,12 @@ export function AdminDashboardApplicationTable({
         사찰 운영자 신청
       </h2>
 
+      {/* ★ 변경 (#111): 서버에서 못 받았을 때 안내 (다른 화면과 같은 공용 문장) */}
+      {notice && (
+        <p role="status" className="mb-3 text-label-13 text-muted">
+          {notice}
+        </p>
+      )}
       <p className="mb-2 text-label-12 text-muted md:hidden">
         오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
       </p>
@@ -100,10 +117,10 @@ export function AdminDashboardApplicationTable({
             </tr>
           </thead>
           <tbody>
-            {applications.slice(0, MAX_ROWS).map((application) => (
+            {rows.map((application) => (
               <tr key={application.id} className="border-b border-border">
-                {/* 신청인 아이디 */}
-                <td className="px-3 py-3 whitespace-nowrap">{application.operatorLoginId}</td>
+                {/* 신청인: 대표자명 (★ 변경 #122: 운영자 번호 대신) */}
+                <td className="px-3 py-3 whitespace-nowrap">{application.representativeName}</td>
                 {/* 신청일 (DDL createdAt) */}
                 <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                   {application.createdAt}
@@ -131,9 +148,14 @@ export function AdminDashboardApplicationTable({
                   </span>
                 </td>
                 <td className={actionCellClassName}>
+                  {/* ★ 변경 (#111): 서버 목록이면 그 신청의 검토 칸으로, 임시 목록이면 목록 첫 화면 (임시 번호는 서버에 없음) */}
                   <Link
-                    href="/operators"
-                    aria-label={`${application.operatorLoginId} 신청 검토하러 가기`}
+                    href={
+                      apiConnected
+                        ? `/operators?application=${encodeURIComponent(application.id)}#admin-operator-application-review`
+                        : "/operators"
+                    }
+                    aria-label={`${application.representativeName} 신청 검토하러 가기`}
                     className="inline-block rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle"
                   >
                     검토

@@ -48,9 +48,16 @@ import { AdminAccountTable } from "@/features/admin/components/organisms/AdminAc
 import { AdminAccountCreatePanel } from "@/features/admin/components/organisms/AdminAccountCreatePanel";
 
 // 받는 값: accounts = 처음 계정 목록
+// ★ 변경 (2026-12-14, #113): + serverConnected — 관리자 계정 API 에서 받은 실제 목록이면 true
+//   역할 변경 · 관리자 추가 API 가 없어, 실제 목록일 때는 화면에서만 바뀌던 동작을 잠그고 이유를 보여 줌
 type AdminPermissionsTemplateProps = Readonly<{
   accounts: AdminAccount[];
+  serverConnected?: boolean;
 }>;
+
+// ★ 변경 (#113): 잠긴 이유 (관리자에게 보이는 글)
+const ROLE_CHANGE_LOCKED = "역할 변경은 아직 서버 기능이 없어 이 화면에서 바꿀 수 없습니다.";
+const CREATE_LOCKED = "관리자 추가는 아직 서버 기능이 없어 이 화면에서 만들 수 없습니다.";
 
 // 안내 글 하나
 type AccountMessage = Readonly<{
@@ -62,7 +69,10 @@ type AccountMessage = Readonly<{
 const draftCreatedAt = "2026.12.01 13:00";
 
 // 이름 붙여 내보내기
-export function AdminPermissionsTemplate({ accounts }: AdminPermissionsTemplateProps) {
+export function AdminPermissionsTemplate({
+  accounts,
+  serverConnected = false,
+}: AdminPermissionsTemplateProps) {
   // ① 계정 목록
   const [accountList, setAccountList] = useState<AdminAccount[]>(accounts);
   // ② 안내 글
@@ -131,9 +141,18 @@ export function AdminPermissionsTemplate({ accounts }: AdminPermissionsTemplateP
     // 작은 화면 한 칸, 큰 화면 표 + 360px. minmax(0,1fr): 표가 카드를 밀지 않게 (#38)
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
       {/* 왼쪽: 관리자 계정 표 (지금 목록 + 역할이 바뀌면 부를 함수) */}
-      <AdminAccountTable accounts={accountList} onRoleChange={handleRoleChange} />
+      <AdminAccountTable
+        accounts={accountList}
+        onRoleChange={handleRoleChange}
+        roleChangeLockedReason={serverConnected ? ROLE_CHANGE_LOCKED : undefined}
+      />
       {/* 오른쪽: 관리자 추가 칸 (안내 글 + 칸 비우기용 key + 추가하면 부를 함수) */}
-      <AdminAccountCreatePanel message={message} formKey={formKey} onCreate={handleCreate} />
+      <AdminAccountCreatePanel
+        message={message}
+        formKey={formKey}
+        onCreate={handleCreate}
+        lockedReason={serverConnected ? CREATE_LOCKED : undefined}
+      />
     </div>
   );
 }

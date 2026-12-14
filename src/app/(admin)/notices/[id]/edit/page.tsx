@@ -11,7 +11,7 @@
  * [이 파일은 무엇인가]
  * - 공지 관리 목록의 [수정]을 눌렀을 때 새 탭에서 열리는 "공지 수정" 페이지입니다. (Figma "9-1. 공지 작성·수정 (새 탭)")
  * - "조립만" 합니다: 현재 위치 줄 + 제목 + 입력 묶음(AdminNoticeEditorTemplate, 그 공지의 값이 채워진 채로 시작)
- * - 공지 번호로 임시 데이터(adminNotices)에서 공지를 찾습니다. 없는 번호면 "페이지를 찾을 수 없음" 화면(404)을 보여 줍니다.
+ * - ★ 변경 (#117): 공지 id(postUuid)로 서버에서 내 공지를 받습니다. 없거나 내 공지가 아니면 "페이지를 찾을 수 없음" 화면(404)을 보여 줍니다.
  * - 입력 반응은 있지만 저장은 없습니다. (API 확정 후 별도 Issue — 그때 이 파일이 서버에서 공지 한 건을 조회하게 됩니다)
  *
  * [주소가 정해지는 원리]
@@ -25,12 +25,12 @@
  * [작동 순서]
  * 1) 목록 표 한 줄의 [수정]을 누릅니다 (그 공지의 id 가 주소에 들어감).
  * 2) 루트 틀 → 관리자 틀(사이드바) → 이 파일 순서로 조립됩니다.
- * 3) await params 로 id 를 꺼내 adminNotices 에서 같은 id 의 공지를 찾습니다. 없으면 notFound() 로 404.
+ * 3) await params 로 id 를 꺼내 getAdminNotice 로 공지를 받습니다. 없으면 notFound() 로 404. (★ 변경 #117)
  * 4) 찾은 공지를 입력 묶음에 넘겨, 칸이 그 값으로 채워지고 버튼 글자가 "수정" 이 됩니다.
  * 5) 탭 제목은 "공지 수정 | NIRVANA" 입니다.
  *
  * [연결점]
- * - 가져다 쓰는 것: AdminBreadcrumb (molecules), AdminNoticeEditorTemplate (templates), adminNotices (data — 임시, API 생기면 교체)
+ * - 가져다 쓰는 것: AdminBreadcrumb (molecules), AdminNoticeEditorTemplate (templates), getAdminNotice (api — #117)
  * - 이 파일을 부르는 것: Next.js (주소 /notices/<id>/edit), 목록 표의 [수정] 링크 (organisms/AdminNoticeTable.tsx)
  * - 짝 화면: src/app/(admin)/notices/new/page.tsx
  *
@@ -47,8 +47,9 @@ import { notFound } from "next/navigation";
 import { AdminBreadcrumb } from "@/features/admin/components/molecules/AdminBreadcrumb";
 // 입력 묶음 (유일한 Client Component)
 import { AdminNoticeEditorTemplate } from "@/features/admin/components/templates/AdminNoticeEditorTemplate";
-// 임시 공지 8개
-import { adminNotices } from "@/features/admin/data/admin-notices";
+// ★ 변경 (#117): 임시 공지 → 서버에서 내 공지 한 개 / 실패 이유 안내
+import { getAdminNotice } from "@/features/admin/api/admin-notice-api";
+import { adminApiDetailNotice } from "@/features/admin/api/admin-api-notice";
 // ★ 변경 (2026-12-04, Admin #10): 주소의 공지 검색 조건 정리(parse) + 주소 뒤 글자로 바꾸기(suffix)
 import { noticeSearchSuffix, parseNoticeSearch } from "@/features/admin/utils/admin-list-search";
 // ★ 변경 (2026-12-04, Admin #10): 주소 조건의 모양 (모양만 쓰므로 import type)
@@ -73,10 +74,9 @@ export default async function AdminNoticeEditPage({
 }: AdminNoticeEditPageProps) {
   // 주소의 [id] 자리 글자를 꺼냄 (예: "notice-005")
   const { id } = await params;
-  // 임시 데이터에서 같은 id 의 공지 찾기 (없으면 undefined)
-  const notice = adminNotices.find((item) => item.id === id);
-  // 없는 번호면 404 화면
-  if (notice === undefined) notFound();
+  // ★ 변경 (#117): 서버에서 내 공지를 받음 (내 공지가 아니거나 없으면 404)
+  const result = await getAdminNotice(id);
+  if (result.kind === "unavailable" && result.httpStatus === 404) notFound();
 
   // ★ 변경 (2026-12-04, Admin #10): 돌아갈 목록 주소 — 예 "/notices?status=PUBLISHED", 조건이 없으면 "/notices"
   const listHref = `/notices${noticeSearchSuffix(parseNoticeSearch(await searchParams))}`;
@@ -99,7 +99,14 @@ export default async function AdminNoticeEditPage({
 
       {/* 입력 묶음: 찾은 공지를 넘김 = 칸이 그 값으로 채워짐 */}
       {/* ★ 변경 (2026-12-04, Admin #10): listHref — [취소]가 돌아갈 목록 주소 */}
-      <AdminNoticeEditorTemplate listHref={listHref} notice={notice} />
+      {/* ★ 변경 (#117): 공지를 못 받으면 이유 안내 */}
+      {result.kind === "ok" ? (
+        <AdminNoticeEditorTemplate listHref={listHref} notice={result.data} />
+      ) : (
+        <p role="alert" className="text-label-14 text-error">
+          {adminApiDetailNotice(result, "공지")}
+        </p>
+      )}
     </main>
   );
 }

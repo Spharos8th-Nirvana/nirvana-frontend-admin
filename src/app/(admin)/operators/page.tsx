@@ -63,6 +63,8 @@ import {
   adminApiDetailNotice,
   adminApiFallbackNotice,
 } from "@/features/admin/api/admin-api-notice";
+// ★ 변경 (#115): 증빙 서류 파일 정보
+import { getApplicationDocuments } from "@/features/admin/api/admin-media-api";
 import {
   getAdminTempleApprovalRequest,
   getAdminTempleApprovalRequests,
@@ -73,6 +75,7 @@ import { adminOperatorApplications } from "@/features/admin/data/admin-operator-
 import {
   filterApplications,
   parseApplicationSearch,
+  parseListPage,
 } from "@/features/admin/utils/admin-list-search";
 import { readParam } from "@/features/admin/utils/admin-search-params";
 
@@ -108,11 +111,24 @@ export default async function AdminOperatorsPage({ searchParams }: PageProps) {
       ? await getAdminTempleApprovalRequest(selectedRow.id)
       : null;
   // 단건 조회 성공 → 그 값 / 실패 → null(안내만) / 조회 안 함(임시 목록) → 목록의 줄 그대로
-  const selectedApplication = detail ? (detail.kind === "ok" ? detail.data : null) : selectedRow;
+  const detailApplication = detail ? (detail.kind === "ok" ? detail.data : null) : selectedRow;
+  // ★ 변경 (#115): 서버에서 받은 신청이면 증빙 서류마다 파일 정보(이름 · 형식 · 크기)를 붙여 검토 칸에 넘김
+  const selectedApplication =
+    detail?.kind === "ok" && detailApplication?.fileUuids
+      ? {
+          ...detailApplication,
+          documents: await getApplicationDocuments(detailApplication.fileUuids),
+        }
+      : detailApplication;
   // ★ 변경 (#96): [검토] 링크에 붙일 검색 조건 (빈 값은 빼서 주소를 짧게)
   const searchQuery = Object.fromEntries(
     Object.entries(search).filter(([, value]) => value !== ""),
   );
+  // ★ 추가 (#122): 걸러진 목록을 한 쪽(size 건)씩 잘라 보여 줌. 없는 쪽 번호면 마지막 쪽으로
+  const listPage = parseListPage(params);
+  const pageCount = Math.max(1, Math.ceil(rows.length / listPage.size));
+  const page = Math.min(listPage.page, pageCount - 1);
+  const pageRows = rows.slice(page * listPage.size, (page + 1) * listPage.size);
 
   return (
     // main: 본문 영역. p-8: 안쪽 여백 32px (대시보드·회원 관리와 같음)
@@ -140,7 +156,11 @@ export default async function AdminOperatorsPage({ searchParams }: PageProps) {
       {/*   예전 key={검색 조건}(조건이 바뀌면 고른 줄을 비움)은 뺌 — 이제 고른 신청이 주소에 있어서 필요 없음 */}
       {/*   detailNotice: 단건 조회 실패 이유 안내 (#89 adminApiDetailNotice — 404 면 "…항목을 찾을 수 없습니다.") */}
       <AdminOperatorsTemplate
-        applications={rows}
+        applications={pageRows}
+        totalCount={rows.length}
+        page={page}
+        pageCount={pageCount}
+        pageSize={listPage.size}
         selectedId={selectedRow?.id ?? null}
         selectedApplication={selectedApplication}
         detailNotice={detail && adminApiDetailNotice(detail, "입점 신청 상세")}

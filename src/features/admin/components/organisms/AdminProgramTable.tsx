@@ -8,6 +8,8 @@
  * - 프로그램 여러 개를 표로 보여 주는 부품입니다.
  * - 줄마다 [상세]와 [운영 중지] 또는 [운영 재개] 버튼이 있습니다.
  *   ★ 변경 (2026-12-07 — 동작 없는 [상세] 끄기): [상세] 는 상세 화면이 아직 없어 누를 수 없게(disabled) 하고 이유를 보여 줍니다.
+ *   ★ 변경 (2026-12-14, #111): [상세] 를 다시 켬 — 누르면 [운영 중지]/[운영 재개]와 같은 오른쪽 칸
+ *   (프로그램 정보 · 회차 현황 · 운영 상태 조치)이 열립니다. 예전에는 [상세]만 꺼져 있고 [운영 중지]로는 같은 정보가 보여 헷갈렸음
  *   버튼을 누르면 "이 프로그램이요!" 하고 위(묶음 부품)에 알리기만 합니다. 고른 것을 직접 기억하지는 않습니다.
  * - 고른 줄은 연한 배경으로 칠해서, 오른쪽 칸에 어떤 프로그램이 떠 있는지 알 수 있게 합니다.
  *
@@ -76,10 +78,7 @@ const badgeNormalClassName = `${badgeBaseClassName} border border-border text-in
 const smallButtonClassName =
   "rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60";
 
-// ★ 변경 (2026-12-07 — 동작 없는 [상세] 끄기): [상세] 를 눌러도 아무 일이 없어 "누를 수 있는 것처럼" 보이던 문제 → 누를 수 없게(disabled) + 이유
-//   (예약 · 등록 사찰 표 [상세] 와 같은 방식 — 원본 #76, 새 Admin #42)
-// ★ 변경 (2026-12-08 — 화면 메모 정리 #60 과 맞춤): 원래 "프로그램 상세 화면은 아직 없어요 (팀 확인 필요)"
-const DETAIL_NOT_READY = "프로그램 상세 화면은 준비 중이에요.";
+// ★ 변경 (2026-12-14, #111): [상세] 를 켜면서 "준비 중" 안내 글(DETAIL_NOT_READY)과 숨은 설명 글을 뺌
 
 const actionHeaderClassName =
   "sticky right-0 z-20 bg-subtle px-3 py-3 text-label-13 font-bold whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.35)]";
@@ -103,10 +102,6 @@ export function AdminProgramTable({
         프로그램 목록
       </h2>
 
-      {/* ★ 변경 (2026-12-07 — 동작 없는 [상세] 끄기): [상세] 가 꺼진 이유를 화면 읽기 프로그램에 — 버튼들이 aria-describedby 로 이 숨은 글자(sr-only)를 가리킴 */}
-      <span id="admin-program-detail-note" className="sr-only">
-        {DETAIL_NOT_READY}
-      </span>
       <p className="mb-2 text-label-12 text-muted md:hidden">
         오른쪽 관리 칸은 화면에 고정되어 있어요. 앞쪽 칸은 표를 옆으로 밀면 볼 수 있어요.
       </p>
@@ -196,14 +191,12 @@ export function AdminProgramTable({
                     {/* 버튼 두 개를 가로로, 사이 8px */}
                     {/* ★ 변경 (2026-11-30): flex-wrap — 버튼 두 개가 칸보다 넓으면 다음 줄로 */}
                     <div className="flex flex-wrap gap-2">
-                      {/* [상세]: 프로그램 상세 화면은 범위 밖 */}
-                      {/* ★ 변경 (2026-12-07 — 동작 없는 [상세] 끄기): disabled + title(마우스를 올리면 이유) + aria-describedby(표 위 숨은 글자) + aria-label(어떤 프로그램인지) */}
+                      {/* ★ 변경 (2026-12-14, #111): [상세] → 이 프로그램을 위에 알림 → 오른쪽 칸(정보 · 회차 · 조치) 열림 */}
+                      {/* aria-label: 어떤 프로그램인지 화면 읽기 프로그램에 알림 */}
                       <button
                         type="button"
-                        disabled
-                        title={DETAIL_NOT_READY}
+                        onClick={() => onSelectProgram(program)}
                         aria-label={`${program.name} 상세`}
-                        aria-describedby="admin-program-detail-note"
                         className={smallButtonClassName}
                       >
                         상세

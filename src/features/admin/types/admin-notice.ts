@@ -11,21 +11,21 @@
  * [값의 출처 — 기준: DDL로 데이터, Figma로 배치 (03_AI_RULES.md 8-7)]
  * - DDL 후보 nirvana_all.sql 커뮤니티: 공지는 따로 표가 없고 **posts** 표의 글 중 게시판 종류가 공지인 것
  *     (boardTypes.code = 'NOTICE', templeBoardId = NULL 이면 플랫폼 글)
- * - 상단 고정: **postPins** 표 (pinnedUntil = 고정 종료일, NULL 이면 계속 고정)
+ * - 상단 고정: **postPins** 표 — ★ 변경 (#117): 고정 여부를 읽는 API가 없어 1차에서 뺌
  * - 화면 글자: Figma "9. 공지 관리" (refs\9. 공지관리.png)
  *
  * [게시 상태 — DDL 두 칸을 합쳐 화면 배지 하나로]
- * - posts.status: DRAFT(임시저장) / SCHEDULED(예약) / PUBLISHED(게시)
+ * - posts.status: DRAFT(임시저장) / PUBLISHED(게시) (★ 변경 #117: 예약은 API가 받지 않아 뺌)
  * - posts.hidden: TRUE 면 숨김 (상태와 따로 있는 칸)
- * - Figma 배지는 게시 · 예약 · 임시저장 · 숨김 4가지 → hidden 이면 "숨김", 아니면 status 이름표로 보여 줍니다.
+ * - 배지는 게시 · 임시저장 · 숨김 3가지 → hidden 이면 "숨김", 아니면 status 이름표로 보여 줍니다.
  *
  * [작동 순서]
  * 1) 이 파일이 값 종류, 공지 한 개의 모양, 이름표 목록을 내보냅니다.
- * 2) data/admin-notices.ts 가 이 모양대로 임시 공지를 만듭니다.
+ * 2) api/admin-notice-api.ts 가 community 응답을 이 모양으로 바꿉니다. (★ 변경 #117: 임시 데이터 대신)
  * 3) 표가 코드 값을 이름표로 한글로 바꿔 그립니다.
  *
  * [연결점]
- * - 이 모양을 쓸 곳: data/admin-notices.ts, molecules/AdminNoticeSearchBar.tsx, organisms/AdminNoticeTable.tsx,
+ * - 이 모양을 쓸 곳: api/admin-notice-api.ts, molecules/AdminNoticeSearchBar.tsx, organisms/AdminNoticeTable.tsx,
  *   templates/AdminNoticesTemplate.tsx
  * - 본보기: types/admin-program.ts (#40 — 표 안 버튼으로 화면 안에서 값이 바뀌는 구조)
  *
@@ -34,41 +34,39 @@
  * ─────────────────────────────────────────────────────────────
  */
 
-/** 게시 상태. DDL posts.status 3가지 — DRAFT: 임시저장 / SCHEDULED: 예약 공개 / PUBLISHED: 게시 */
+/**
+ * 게시 상태. DDL posts.status — DRAFT: 임시저장 / PUBLISHED: 게시
+ * ★ 변경 (#117): SCHEDULED(예약 공개)를 뺌 — community 게시글 작성 API가 DRAFT·PUBLISHED만 받음
+ */
 // | 는 "또는". 이 값들 말고 다른 글자를 넣으면 TypeScript가 오류로 알려 줍니다.
-export type AdminNoticeStatus = "DRAFT" | "SCHEDULED" | "PUBLISHED";
+export type AdminNoticeStatus = "DRAFT" | "PUBLISHED";
 
 /** 공지 한 개 (공지 목록 표의 한 줄) */
+// ★ 변경 (#117): 임시 데이터 → community NOTICE 게시판 API 값. 상단 고정(pinned·pinnedUntil)·예약(scheduledAt)은 1차에서 뺌
+//   (고정 여부를 읽는 API가 없음), 작성일(createdAt) → 게시일(publishedAt), 내 글 여부(mine) 추가
 export type AdminNotice = {
-  /** 공지를 구분하는 값. 표 key 와 고정 버튼에 씀. DDL posts.uuid (임시 글자) */
+  /** 공지를 구분하는 값. 수정 주소에 씀. community postUuid */
   id: string;
   /** 제목. DDL posts.title (200자) */
   title: string;
   /** 게시 상태. DDL posts.status */
   status: AdminNoticeStatus;
-  /** 숨김 여부. DDL posts.hidden — TRUE 면 상태와 상관없이 "숨김" 배지 */
+  /** 숨김 여부. DDL posts.hidden — TRUE 면 상태와 상관없이 "숨김" 배지 (내 글만 알 수 있음) */
   hidden: boolean;
-  /** 상단 고정 여부. DDL postPins 에 이 글의 줄이 있으면 고정 (글당 하나) */
-  pinned: boolean;
-  /** 고정 종료일. 고정일 때만. 없으면 "계속 고정". DDL postPins.pinnedUntil (NULL 이면 계속 고정) */
-  pinnedUntil?: string;
-  /** 예약 공개 일시. 예약일 때만. DDL posts.scheduledAt */
-  scheduledAt?: string;
-  /** 작성일. "2026.11.30" 처럼 화면 글자 그대로 (임시). DDL posts.createdAt */
-  createdAt: string;
-  /**
-   * ★ 변경 (공지 작성·수정 화면 추가): 공지 내용. [수정]을 눌렀을 때 내용 칸에 처음 채워 줄 글. DDL posts.content
-   * - 목록 표는 쓰지 않는 값이라 없어도 됩니다 (?). DDL 은 정제된 HTML 이지만 지금은 보통 글자 (types/admin-notice-form.ts 참고)
-   */
+  /** 내가 쓴 공지인지. community 수정 API는 작성자 본인만 허용 (다른 관리자 글은 403) */
+  mine: boolean;
+  /** 게시일. "2026.12.14" 처럼 화면 글자. 임시저장 글은 없음 */
+  publishedAt?: string;
+  /** 공지 내용 (보통 글자). 수정 화면에서 내용 칸에 처음 채워 줄 글 */
   content?: string;
+  /** 본문 사진 (맨 앞이 대표). 수정 화면에서만 채움 */
+  images?: { mediaUuid: string; mediaUrl: string }[];
 };
 
-/** 게시 상태 → 화면 글자 (Figma 배지 "게시", "예약", "임시저장") */
+/** 게시 상태 → 화면 글자 (Figma 배지 "게시", "임시저장") */
 export const adminNoticeStatusLabels: Record<AdminNoticeStatus, string> = {
   // 저장만 하고 아직 공개 안 함
   DRAFT: "임시저장",
-  // 정한 시각에 공개될 예정
-  SCHEDULED: "예약",
   // 지금 공개 중
   PUBLISHED: "게시",
 };

@@ -103,6 +103,12 @@ function toApprovalApplication(item: unknown): AdminOperatorApplication | null {
   // ★ 변경 (#96): 증명서 파일 번호(Media UUID). 있으면 검토 칸에 "증명서가 제출되었습니다." (파일 열기는 아직 안 됨)
   const certificateMediaUuid =
     typeof row.certificateMediaUuid === "string" ? row.certificateMediaUuid.trim() : "";
+  // ★ 변경 (#115): 서류 번호 목록. 글자가 아닌 값은 빼고, 목록이 없으면 대표 파일 하나로
+  const fileUuids = Array.isArray(row.fileUuids)
+    ? row.fileUuids.filter((value): value is string => typeof value === "string" && value !== "")
+    : certificateMediaUuid
+      ? [certificateMediaUuid]
+      : [];
   return {
     id,
     operatorLoginId: operatorUuid,
@@ -115,6 +121,7 @@ function toApprovalApplication(item: unknown): AdminOperatorApplication | null {
     status,
     createdAt,
     ...(certificateMediaUuid ? { certificateMediaUuid } : {}),
+    ...(fileUuids.length > 0 ? { fileUuids } : {}),
     ...(reviewedAt ? { reviewedAt } : {}),
     ...(rejectReason ? { rejectReason } : {}),
   };
@@ -243,10 +250,20 @@ async function getPagedList<T>(
   return { kind: "ok", data: rows as T[] };
 }
 
-export function getAdminTempleApprovalRequests(): Promise<
+// ★ 변경 (#122): 서버는 오래된 순(id 오름차순)으로 줌 → 신청일 최신순으로 뒤집어 정렬 (같은 날이면 나중 신청이 위)
+export async function getAdminTempleApprovalRequests(): Promise<
   AdminApiResult<AdminOperatorApplication[]>
 > {
-  return getPagedList("/api/v1/admin/temples/approval-requests", toApprovalApplication);
+  const result = await getPagedList(
+    "/api/v1/admin/temples/approval-requests",
+    toApprovalApplication,
+  );
+  if (result.kind !== "ok") return result;
+  const newestFirst = result.data
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => b.row.createdAt.localeCompare(a.row.createdAt) || b.index - a.index)
+    .map(({ row }) => row);
+  return { kind: "ok", data: newestFirst };
 }
 
 export function getAdminTemples(): Promise<AdminApiResult<AdminTemple[]>> {

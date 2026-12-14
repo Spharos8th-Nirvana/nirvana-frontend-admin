@@ -139,13 +139,14 @@ export function AdminOperatorApplicationSearchBar({
         {/* input type="search": 검색용 글자 입력칸 */}
         {/* placeholder: 칸이 비어 있을 때 흐리게 보이는 안내 글자 (표의 칸 이름 기준, Figma 에는 안내 글자 없음) */}
         {/* h-12 rounded-md border px-3: 팀 SelectField 와 같은 높이·모양으로 맞춤 */}
+        {/* ★ 변경 (#122): flex-1 basis-[7.5rem] 를 뺌 — 세로 묶음 안이라 basis 가 높이(120px)로 먹혀 칸이 두 배로 보였음 */}
         <input
           id="admin-operator-application-keyword"
           name="keyword"
           defaultValue={values.keyword}
           type="search"
-          placeholder="신청인 ID / 등록번호 / 사업자명"
-          className="h-12 min-w-0 flex-1 basis-[7.5rem] rounded-md border border-border bg-white px-2 text-sm text-ink outline-none focus:border-primary"
+          placeholder="대표자명 / 등록번호 / 사업자명"
+          className="h-12 w-full min-w-0 rounded-md border border-border bg-white px-2 text-sm text-ink outline-none focus:border-primary"
         />
       </div>
 

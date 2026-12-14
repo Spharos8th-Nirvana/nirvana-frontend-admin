@@ -12,6 +12,9 @@
  * - "조립만" 합니다: 제목 + 요약 카드 5장 + 예약·결제 추이 + 처리 대기 + 사찰 운영자 신청 + 최근 자동 숨김
  *   + 최근 예약 + 아래 규칙 안내  ★ 변경
  * - 숫자와 목록은 **다른 관리자 화면의 임시 데이터**를 세거나 앞에서 잘라 씁니다. (data/admin-dashboard.ts)  ★ 변경
+ * - ★ 변경 (2026-12-14, #111): "사찰 운영자 신청" 카드만 관리자 API(입점 신청 목록)에서 받은 실제 신청을 보여 줍니다.
+ *   [검토]를 누르면 그 신청의 검토 칸(/operators?application=번호)으로 바로 갑니다.
+ *   서버에서 못 받으면 다른 화면과 같은 공용 안내 + 임시 목록 (이때 [검토]는 /operators 첫 화면)
  *
  * [주소가 정해지는 원리 — Next.js App Router 폴더 규칙]
  * - Next.js는 src/app 아래 "폴더 이름"을 그대로 주소로 씁니다.
@@ -60,7 +63,11 @@ import {
   adminDashboardStats,
 } from "@/features/admin/data/admin-dashboard";
 // ★ 변경: 운영자 신청(#20)·예약(#41) 임시 데이터 — 앞에서 몇 개만 보여 줌
+//   ★ 변경 (#111): 운영자 신청 임시 데이터는 서버에서 못 받았을 때만 씀
 import { adminOperatorApplications } from "@/features/admin/data/admin-operator-applications";
+// ★ 변경 (#111): 입점 신청 목록 관리자 API (운영자 및 사찰 관리 화면과 같은 함수) + 실패 안내 공용 문장
+import { getAdminTempleApprovalRequests } from "@/features/admin/api/admin-program-temple-api";
+import { adminApiFallbackNotice } from "@/features/admin/api/admin-api-notice";
 import { adminBookings } from "@/features/admin/data/admin-bookings";
 
 // 탭 제목. 루트 레이아웃의 template("%s | NIRVANA")과 합쳐져 "대시보드 | NIRVANA"로 보입니다.
@@ -78,7 +85,13 @@ export const metadata: Metadata = {
 
 // export default: 이 파일의 대표 함수. Next.js는 page.tsx 의 대표 함수를 화면으로 그립니다.
 // 함수 이름 AdminDashboardPage: 팀 규칙대로 Admin + 화면 이름 + Page
-export default function AdminDashboardPage() {
+// ★ 변경 (#111): async — 운영자 신청 목록을 서버에서 기다려 받음
+export default async function AdminDashboardPage() {
+  // ★ 변경 (#111): 실제 입점 신청 목록. 실패하면 임시 목록 + 안내
+  const applicationResult = await getAdminTempleApprovalRequests();
+  const applicationsConnected = applicationResult.kind === "ok";
+  const applications = applicationsConnected ? applicationResult.data : adminOperatorApplications;
+  const applicationNotice = adminApiFallbackNotice(applicationResult, "운영자 입점 신청");
   return (
     // ★ 변경: 본문 여백 32px, 위에서 아래로(사이 24px) — 다른 관리자 화면과 같음
     <main className="flex flex-col gap-6 p-8">
@@ -94,7 +107,12 @@ export default function AdminDashboardPage() {
         {/* 왼쪽: 추이 + 운영자 신청 */}
         <div className="flex min-w-0 flex-col gap-6">
           <AdminDashboardTrendPanel />
-          <AdminDashboardApplicationTable applications={adminOperatorApplications} />
+          {/* ★ 변경 (#111): 실제 신청 · 서버 목록인지(링크를 그 신청으로) · 실패 안내 */}
+          <AdminDashboardApplicationTable
+            applications={applications}
+            apiConnected={applicationsConnected}
+            notice={applicationNotice}
+          />
         </div>
         {/* 오른쪽: 처리 대기 + 최근 자동 숨김 */}
         <div className="flex min-w-0 flex-col gap-6">
