@@ -59,6 +59,8 @@ export type AdminNotice = {
   publishedAt?: string;
   /** 공지 내용 (보통 글자). 수정 화면에서 내용 칸에 처음 채워 줄 글 */
   content?: string;
+  /** 본문 사진 (맨 앞이 대표). 수정 화면에서만 채움 */
+  images?: { mediaUuid: string; mediaUrl: string }[];
 };
 
 /** 게시 상태 → 화면 글자 (Figma 배지 "게시", "임시저장") */

@@ -5,7 +5,8 @@
  * ─────────────────────────────────────────────────────────────
  *
  * [작동 순서]
- * 1) 관리자 로그인 확인 → 입력값 검사 (제목 1~200자, 내용 필수, 게시 방식 DRAFT | PUBLISHED)
+ * 1) 관리자 로그인 확인 → 입력값 검사 (제목 1~200자, 내용 필수, 게시 방식 DRAFT | PUBLISHED, 사진 10장까지)
+ *    사진은 올리기 경로(/notices/images)가 돌려준 CDN 주소만 받고, 맨 앞 사진을 대표로 보냅니다.
  * 2) 새 공지: community NOTICE 게시판에 글 작성 (게시 방식 그대로)
  *    기존 공지: 제목·내용 수정 → "즉시 게시"를 고른 임시저장 글이면 이어서 공개
  * 3) 성공하면 공지 목록(/notices)을 새로 그리게 합니다.
@@ -28,7 +29,11 @@ import {
 import { getAdminSession } from "../auth/session";
 import type { AdminNoticeStatus } from "../types/admin-notice";
 import { ADMIN_NOTICE_TITLE_MAX_LENGTH } from "../types/admin-notice-form";
-import { noticeTextToHtml } from "../utils/admin-notice-content";
+import {
+  mediaUuidFromUrl,
+  noticeTextToHtml,
+  type NoticeContentImage,
+} from "../utils/admin-notice-content";
 
 export type SaveNoticeInput = Readonly<{
   /** 수정할 공지 id. 없으면 새 공지 */
@@ -36,7 +41,25 @@ export type SaveNoticeInput = Readonly<{
   title: string;
   content: string;
   status: AdminNoticeStatus;
+  /** 본문 사진 (맨 앞이 대표) */
+  images?: NoticeContentImage[];
 }>;
+
+const MAX_IMAGES = 10;
+
+// 사진 목록 검사: 배열 · 10장 이하 · 주소의 UUID 와 mediaUuid 가 같음
+function readImages(value: unknown): NoticeContentImage[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_IMAGES) return null;
+  const images: NoticeContentImage[] = [];
+  for (const item of value) {
+    const { mediaUuid, mediaUrl } = (item ?? {}) as Record<string, unknown>;
+    if (typeof mediaUuid !== "string" || typeof mediaUrl !== "string") return null;
+    if (mediaUuidFromUrl(mediaUrl) !== mediaUuid.toLowerCase()) return null;
+    images.push({ mediaUuid, mediaUrl });
+  }
+  return images;
+}
 
 const invalid = (message: string) => ({ ok: false, reason: "validation", message }) as const;
 
@@ -60,11 +83,17 @@ export async function saveNoticeAction(input: SaveNoticeInput): Promise<AdminAct
   if (!title || title.length > ADMIN_NOTICE_TITLE_MAX_LENGTH)
     return invalid(`제목을 1~${ADMIN_NOTICE_TITLE_MAX_LENGTH}자로 입력해 주세요.`);
   if (!text) return invalid("내용을 입력해 주세요.");
+  const images = readImages(input.images);
+  if (!images) return invalid(`사진은 올린 사진만 ${MAX_IMAGES}장까지 넣을 수 있습니다.`);
   if (status !== "DRAFT" && status !== "PUBLISHED") return invalid("게시 방식을 골라 주세요.");
   if (input.postUuid !== undefined && !isNoticeId(input.postUuid))
     return invalid("공지를 찾을 수 없습니다.");
 
-  const body = { title, content: noticeTextToHtml(text) };
+  const body = {
+    title,
+    content: noticeTextToHtml(text, images),
+    thumbnailMediaUuid: images[0]?.mediaUuid ?? null,
+  };
 
   if (input.postUuid === undefined) {
     const created = await createAdminNotice({ ...body, status });

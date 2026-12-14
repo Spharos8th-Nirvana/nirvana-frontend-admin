@@ -16,15 +16,17 @@
  * - 수정: PATCH /api/v1/posts/{postUuid} — 작성자 본인만 (다른 관리자 글은 403)
  * - 공개: POST /api/v1/posts/{postUuid}/publish — 임시저장 글을 지금 공개
  *
- * [1차에서 뺀 것]
- * - 상단 고정: 고정·해제 API는 있지만 고정 여부를 읽는 API가 없어 뺌
- * - 이미지: media 업로드 연결이 필요해 2차로 미룸
+ * [뺀 것]
+ * - 상단 고정: 팀 결정으로 쓰지 않음 (공지는 최신순)
+ *
+ * [사진]
+ * - 본문 img(CDN 주소)로 넣고, 대표 사진은 thumbnailMediaUuid 로 보냄. 올리기는 api/s3-media-upload.ts
  * ─────────────────────────────────────────────────────────────
  */
 import "server-only";
 
 import type { AdminNotice, AdminNoticeStatus } from "../types/admin-notice";
-import { noticeHtmlToText } from "../utils/admin-notice-content";
+import { noticeHtmlToImages, noticeHtmlToText } from "../utils/admin-notice-content";
 import { adminApiGet, adminApiPatch, adminApiPost, type AdminApiResult } from "./admin-api";
 
 /** 사용자 사이트 커뮤니티 공지사항 게시판 코드 */
@@ -165,14 +167,29 @@ export async function getAdminNotice(postUuid: string): Promise<AdminApiResult<A
   if (detail.kind !== "ok") return detail;
 
   // 숨김 글은 상세가 viewable=false 에 내용 null 이라 수정할 수 없음 (빈 내용으로 덮어쓰지 않게)
-  const { boardCode, title, content } = (detail.data ?? {}) as Record<string, unknown>;
+  const { boardCode, title, content, thumbnailMediaUuid } = (detail.data ?? {}) as Record<
+    string,
+    unknown
+  >;
   if (boardCode !== NOTICE_BOARD_CODE || typeof title !== "string" || typeof content !== "string") {
     return { kind: "unavailable", httpStatus: 404 };
   }
-  return { kind: "ok", data: { ...notice, title, content: noticeHtmlToText(content) } };
+  // 대표 사진을 맨 앞으로 (화면의 "맨 앞 = 대표" 규칙)
+  const images = noticeHtmlToImages(content);
+  const coverIndex = images.findIndex((image) => image.mediaUuid === thumbnailMediaUuid);
+  if (coverIndex > 0) images.unshift(...images.splice(coverIndex, 1));
+  return {
+    kind: "ok",
+    data: { ...notice, title, content: noticeHtmlToText(content), images },
+  };
 }
 
-export type AdminNoticeBody = Readonly<{ title: string; content: string }>;
+/** 저장 본문. content 는 HTML, thumbnailMediaUuid 는 본문 사진 중 대표 (없으면 null) */
+export type AdminNoticeBody = Readonly<{
+  title: string;
+  content: string;
+  thumbnailMediaUuid: string | null;
+}>;
 
 /** 공지 등록. 성공하면 새 글의 postUuid */
 export async function createAdminNotice(

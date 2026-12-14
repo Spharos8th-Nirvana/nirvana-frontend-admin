@@ -6,14 +6,14 @@
  *
  * [이 파일은 무엇인가]
  * - 지금 입력칸에 적힌 값으로 공지가 대략 어떻게 보일지 보여 주는 카드입니다. [미리보기] 버튼을 눌렀을 때만 나타납니다.
- * - 보여 주기만 합니다. (제목, 게시 방식 줄, 내용 — ★ 변경 #117: 고정 안내·첨부 이미지는 뺌) 사용자 화면의 진짜 모양과는 다릅니다.
+ * - 보여 주기만 합니다. (제목, 게시 방식 줄, 내용, 첨부 사진 — ★ 변경 #117: 고정 안내는 뺌) 사용자 화면의 진짜 모양과는 다릅니다.
  *   사용자 쪽 공지 화면 디자인은 이 Issue 범위가 아니라서, 입력한 내용을 확인하는 용도의 간단한 모양입니다. (판단)
  *
  * [왜 organisms 인가]
- * - 제목 + 안내 줄 + 내용이 모여 "미리보기"라는 하나의 덩어리를 이루므로 organisms 에 둡니다.
+ * - 제목 + 안내 줄 + 내용 + 사진이 모여 "미리보기"라는 하나의 덩어리를 이루므로 organisms 에 둡니다.
  *
  * [화면 배치]
- * - 카드 제목 "미리보기" → 공지 제목(크게) → 작은 글자 한 줄(게시 방식) → 내용
+ * - 카드 제목 "미리보기" → 공지 제목(크게) → 작은 글자 한 줄(게시 방식) → 내용 → 첨부 사진 (맨 앞이 대표)
  * - 비어 있는 칸은 "(제목 없음)" "(내용 없음)" 처럼 흐린 안내 글로 보여 줍니다.
  *
  * [값의 출처]
@@ -73,7 +73,21 @@ export function AdminNoticePreview({ values }: AdminNoticePreviewProps) {
         >
           {values.content || "(내용 없음)"}
         </p>
-        {/* ★ 변경 (#117): 첨부 이미지 미리보기를 뺌 (이미지 첨부는 2차) */}
+        {/* 첨부 사진이 있을 때만: 작은 그림들 (맨 앞이 대표) — ★ 변경 #117: 사진은 CDN 주소 */}
+        {values.images.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {values.images.map((image, index) => (
+              // role="img" + aria-label: 배경 그림이라 화면 읽기 프로그램에 "그림"이라고 알려 주고 이름을 붙임
+              <div
+                key={image.id}
+                role="img"
+                aria-label={index === 0 ? `${image.name} (대표 이미지)` : image.name}
+                style={{ backgroundImage: `url(${image.previewUrl})` }}
+                className="size-24 rounded-md border border-border bg-cover bg-center"
+              />
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
