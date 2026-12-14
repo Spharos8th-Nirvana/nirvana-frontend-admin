@@ -23,11 +23,12 @@
  *
  * [작동 순서]
  * 1) 사이드바 "권한 관리" → 루트 틀 → 관리자 틀(사이드바 강조) → 이 파일
- * 2) 임시 계정 3명(adminAccounts)을 묶음 부품에 넘김
+ * 2) ★ 변경 (2026-12-14, #113): 서버가 확인한 역할(auth/admin-role.ts)이 최고 관리자면 관리자 계정 API 의 실제 목록을 넘김
+ *    (예전: 임시 계정 3명. 최고 관리자가 아니거나 역할을 모르면 "접근할 수 없습니다")
  * 3) 탭 제목 "권한 관리 | NIRVANA"
  *
  * [연결점]
- * - 가져다 쓰는 것: AdminPermissionsTemplate (templates), adminAccounts (data — 임시, API 생기면 교체)
+ * - 가져다 쓰는 것: AdminPermissionsTemplate (templates), ★ 변경 (#113): getAdminAccounts (api/admin-account-api.ts) · getVerifiedAdminRole (auth/admin-role.ts)
  * - 이 파일을 부르는 것: Next.js (주소 /permissions)
  * - 본보기: src/app/(admin)/policies/page.tsx (#56)
  *
@@ -43,8 +44,9 @@ import { requireAdminSession } from "@/features/admin/auth/session";
 import { AdminAccessDenied } from "@/features/admin/components/organisms/AdminAccessDenied";
 // 계정 표 + 추가 칸 묶음 (유일한 Client Component)
 import { AdminPermissionsTemplate } from "@/features/admin/components/templates/AdminPermissionsTemplate";
-// 임시 계정 3명
-import { adminAccounts } from "@/features/admin/data/admin-permissions";
+// ★ 변경 (2026-12-14, #113): 임시 계정 3명 대신 관리자 계정 API + 서버가 확인한 내 역할
+import { getAdminAccounts } from "@/features/admin/api/admin-account-api";
+import { getVerifiedAdminRole } from "@/features/admin/auth/admin-role";
 
 // 탭 제목: "권한 관리 | NIRVANA"
 export const metadata: Metadata = {
@@ -58,6 +60,8 @@ const ruleNotes = [
   "관리자 역할은 최고 관리자와 관리자 두 가지입니다.",
   "사찰 운영자 권한과 게시판 권한은 이 화면에서 관리하지 않습니다.",
   "비밀번호는 이 화면에서 받지 않습니다.",
+  // ★ 변경 (#113): 실제 목록이 되면서 바뀌는 점 안내
+  "관리자 목록은 서버의 실제 계정입니다. 역할 변경과 관리자 추가는 서버 기능이 생기면 열립니다.",
 ];
 // [화면에서 뺀 개발 메모 — 보관]
 // - 관리자 계정 = DB admins (이메일 · 이름 · 역할 ADMIN/SUPER_ADMIN · 상태 ACTIVE/INACTIVE/SUSPENDED · 생성 일시)
@@ -69,7 +73,11 @@ const ruleNotes = [
 // 이 주소의 화면. 이름 = Admin + 화면 이름 + Page
 export default async function AdminPermissionsPage() {
   await requireAdminSession();
-  if (!canManageAdminAccounts()) return <AdminAccessDenied />;
+  // ★ 변경 (#113): 관리자 계정 API 로 확인한 역할이 최고 관리자일 때만 (모르면 막음)
+  if (!canManageAdminAccounts(await getVerifiedAdminRole())) return <AdminAccessDenied />;
+  // 역할 확인에 쓴 목록과 같은 결과 (cache — API 는 한 번만). 여기까지 왔으면 목록을 받은 상태
+  const accountsResult = await getAdminAccounts();
+  if (accountsResult.kind !== "ok") return <AdminAccessDenied />;
 
   return (
     // 본문: 여백 32px, 위에서 아래로(사이 24px) — 다른 관리자 화면과 같음
@@ -78,7 +86,8 @@ export default async function AdminPermissionsPage() {
       <h1 className="text-display-30 font-bold text-ink">권한 관리</h1>
 
       {/* 계정 표 + 추가 칸 (역할 변경·추가는 화면 안에서만) */}
-      <AdminPermissionsTemplate accounts={adminAccounts} />
+      {/* ★ 변경 (#113): 실제 관리자 목록 · 역할 변경과 추가는 잠금 */}
+      <AdminPermissionsTemplate accounts={accountsResult.data} serverConnected />
 
       {/* 규칙 안내 (Figma 메모 + 만들지 않은 칸) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">

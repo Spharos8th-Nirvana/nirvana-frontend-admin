@@ -54,6 +54,8 @@
 // ReactNode = "화면에 그릴 수 있는 것 아무거나"(태그, 글자, 다른 컴포넌트 등)라는 뜻입니다.
 import type { ReactNode } from "react";
 import { canManageAdminAccounts } from "@/features/admin/auth/page-access";
+// ★ 변경 (2026-12-14, #113): 서버가 확인한 내 역할 (관리자 계정 API)
+import { getVerifiedAdminRole } from "@/features/admin/auth/admin-role";
 import { requireAdminSession, sessionSchedule } from "@/features/admin/auth/session";
 // 관리자 사이드바를 가져옵니다. (@ = src 폴더를 뜻하는 팀 약속)
 import { AdminSidebar } from "@/features/admin/components/organisms/AdminSidebar";
@@ -90,7 +92,10 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
       {/* ★ 변경 (2026-12-03): aside 를 AdminSidebarFrame 으로 — 넓으면 위와 같은 aside(w-64 … p-6), 좁으면 [메뉴]로 펼침 */}
       <AdminSidebarFrame>
         {/* 서버에서 역할을 확인할 수 있어야 권한 관리 메뉴를 표시합니다. */}
-        <AdminSidebar showAccountManagement={canManageAdminAccounts()} />
+        {/* ★ 변경 (#113): 최고 관리자(SUPER_ADMIN)로 확인됐을 때만 [권한 관리] 메뉴 */}
+        <AdminSidebar
+          showAccountManagement={canManageAdminAccounts(await getVerifiedAdminRole())}
+        />
       </AdminSidebarFrame>
 
       {/* ── 오른쪽: 페이지 내용 자리 ──────────────────────── */}

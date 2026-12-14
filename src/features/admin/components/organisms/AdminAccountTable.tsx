@@ -37,9 +37,11 @@ import { adminAccountStatusLabels, adminRoleLabels } from "@/features/admin/type
 import type { AdminAccount, AdminRole } from "@/features/admin/types/admin-permission";
 
 // 받는 값: 계정 목록 / 역할이 바뀌면 부를 함수
+// ★ 변경 (2026-12-14, #113): + roleChangeLockedReason — 있으면 역할 칸을 잠그고 이유를 보여 줌 (역할 변경 API 없음)
 type AdminAccountTableProps = Readonly<{
   accounts: AdminAccount[];
   onRoleChange: (account: AdminAccount, role: AdminRole) => void;
+  roleChangeLockedReason?: string;
 }>;
 
 // 표 칸 이름. "생성 일시" 는 Figma 에 없고 DDL createdAt 이라 넣음 (규칙 8-7)
@@ -56,7 +58,11 @@ const badgeNormalClassName = `${badgeBaseClassName} border border-border text-in
 const roleOptions: AdminRole[] = ["SUPER_ADMIN", "ADMIN"];
 
 // 이름 붙여 내보내기
-export function AdminAccountTable({ accounts, onRoleChange }: AdminAccountTableProps) {
+export function AdminAccountTable({
+  accounts,
+  onRoleChange,
+  roleChangeLockedReason,
+}: AdminAccountTableProps) {
   return (
     // 흰 카드 상자. aria-labelledby: 아래 h2 제목을 이 영역 이름으로 (화면 읽기 프로그램용)
     <section
@@ -68,6 +74,12 @@ export function AdminAccountTable({ accounts, onRoleChange }: AdminAccountTableP
         관리자 계정
       </h2>
 
+      {/* ★ 변경 (#113): 역할 칸이 잠긴 이유 (화면에도 보이고, 선택 상자가 aria-describedby 로 가리킴) */}
+      {roleChangeLockedReason && (
+        <p id="admin-role-locked-note" className="mb-3 text-label-12 text-muted">
+          {roleChangeLockedReason}
+        </p>
+      )}
       {/* 좁은 화면에서 표만 옆으로 스크롤 */}
       <div className="overflow-x-auto">
         {/* 표: 카드 너비 꽉, 글자 왼쪽 정렬 */}
@@ -107,6 +119,10 @@ export function AdminAccountTable({ accounts, onRoleChange }: AdminAccountTableP
                     id={`admin-role-${account.id}`}
                     value={account.role}
                     onChange={(event) => onRoleChange(account, event.target.value as AdminRole)}
+                    // ★ 변경 (#113): 서버 목록이면 잠금 (바꿔도 저장할 API 가 없음)
+                    disabled={Boolean(roleChangeLockedReason)}
+                    title={roleChangeLockedReason}
+                    aria-describedby={roleChangeLockedReason ? "admin-role-locked-note" : undefined}
                     className="rounded-md border border-border bg-surface px-2 py-1.5 text-label-12 text-ink"
                   >
                     {/* 선택지 2개: 최고 관리자 / 관리자 */}
