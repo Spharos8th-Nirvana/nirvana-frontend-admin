@@ -70,17 +70,28 @@ import {
 } from "@/features/admin/types/admin-operator-application";
 // 팀 공용 선택칸 ("20개씩" 고르는 칸)
 import SelectField from "@/shared/components/ui/SelectField";
+// ★ 추가 (#122): 한 쪽 건수 선택지 (20/50/100)
+import { LIST_PAGE_SIZES } from "@/features/admin/utils/admin-list-search";
 
 // 이 부품이 받는 값(props)의 모양
 // applications: 표에 보여 줄 신청 목록
 // selectedApplicationId: 지금 고른 신청 번호 (아무것도 안 골랐으면 null)
 // searchQuery: [검토]를 눌러도 유지할 목록 검색 조건. (★ 변경 #96 — 예전 onSelectApplication 함수 대신)
+// ★ 추가 (#122): totalCount 걸러진 전체 건수 · page 지금 쪽(0부터) · pageCount 전체 쪽 수 · pageSize 한 쪽 건수
 // Readonly: 받은 값을 이 부품 안에서 함부로 바꾸지 못하게 막음 (팀 코드와 같은 방식)
 type AdminOperatorApplicationTableProps = Readonly<{
   applications: AdminOperatorApplication[];
+  totalCount: number;
+  page: number;
+  pageCount: number;
+  pageSize: number;
   selectedApplicationId: string | null;
   searchQuery: Record<string, string>;
 }>;
+
+// ★ 추가 (#122): 쪽 이동 버튼 모양 (회원 관리 표와 같음)
+const pageButtonClassName =
+  "flex size-8 items-center justify-center rounded-md border border-border text-label-13";
 
 // 표 맨 위 칸 이름들 (순서 = 화면에 보이는 순서, Figma 와 같음)
 const columnTitles = ["신청인", "등록번호", "신청일", "API 확인 결과", "관리자 승인", "관리"];
@@ -112,9 +123,23 @@ const actionCellClassName =
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminOperatorApplicationTable } 로 가져다 씁니다.
 export function AdminOperatorApplicationTable({
   applications,
+  totalCount,
+  page,
+  pageCount,
+  pageSize,
   selectedApplicationId,
   searchQuery,
 }: AdminOperatorApplicationTableProps) {
+  // ★ 추가 (#122): 검색 조건 + 한 쪽 건수(기본 20이면 생략) + 쪽 번호(1쪽이면 생략)를 담은 목록 주소
+  const pageHref = (target: number) => ({
+    pathname: "/operators",
+    query: {
+      ...searchQuery,
+      ...(pageSize !== 20 ? { size: String(pageSize) } : {}),
+      ...(target > 0 ? { page: String(target + 1) } : {}),
+    },
+  });
+
   return (
     // 흰 카드 상자 (검색줄과 같은 모양): 테두리, 둥근 모서리, 안쪽 여백 20px
     // section: "내용 덩어리 하나"라는 뜻의 태그
@@ -190,9 +215,9 @@ export function AdminOperatorApplicationTable({
                   key={application.id}
                   className={`border-b border-border ${isSelected ? "bg-subtle" : ""}`}
                 >
-                  {/* 신청인: 운영자 아이디 (DDL operatorAccounts.loginId 자리) */}
+                  {/* 신청인: 대표자명 (★ 변경 #122: API가 로그인 아이디를 주지 않아 운영자 번호 대신 대표자명) */}
                   {/* td: 표의 칸 하나. px-3 py-3: 칸 안쪽 여백 */}
-                  <td className="px-3 py-3">{application.operatorLoginId}</td>
+                  <td className="px-3 py-3">{application.representativeName}</td>
                   {/* 등록번호: whitespace-nowrap 으로 "000-00-00000" 이 중간에서 줄바꿈되지 않게 */}
                   <td className="px-3 py-3 whitespace-nowrap">{application.registrationNumber}</td>
                   {/* 신청일 (DDL createdAt) */}
@@ -232,12 +257,13 @@ export function AdminOperatorApplicationTable({
                     <Link
                       href={{
                         pathname: "/operators",
-                        query: { ...searchQuery, application: application.id },
+                        // ★ 변경 (#122): 보던 쪽도 유지
+                        query: { ...pageHref(page).query, application: application.id },
                         hash: "admin-operator-application-review",
                       }}
                       prefetch={false}
                       aria-current={isSelected ? "true" : undefined}
-                      aria-label={`${application.operatorLoginId} 신청 검토`}
+                      aria-label={`${application.representativeName} 신청 검토`}
                       className={smallButtonClassName}
                     >
                       검토
@@ -250,54 +276,77 @@ export function AdminOperatorApplicationTable({
         </table>
       </div>
 
-      {/* ── 아래쪽: 총 건수 / 페이지 번호 / 20개씩 (모양만) ── */}
-      {/* flex justify-between: 왼쪽·가운데·오른쪽으로 벌려 놓기, mt-4: 위쪽 간격 16px */}
-      {/* flex-wrap: 화면이 좁으면 다음 줄로 넘김, items-center: 세로 가운데 맞춤 */}
+      {/* ── 아래쪽: 총 건수 / 쪽 이동 / 한 쪽 건수 (★ 변경 #122: 모양만 → 실제로 나눔, 회원 관리 표와 같은 방식) ── */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-        {/* 총 건수: applications.length = 목록에 든 신청 수 (지금은 임시 데이터 6건) */}
-        <p className="text-label-13 text-muted">총 {applications.length}건</p>
+        {/* 총 건수: 검색 조건으로 걸러진 전체 신청 수 (지금 쪽 건수 아님) */}
+        <p className="text-label-13 text-muted">총 {totalCount}건</p>
 
-        {/* 페이지 번호 (모양만). nav + aria-label: "페이지 이동 메뉴"라고 알려 주는 표시 */}
+        {/* 쪽 이동: 앞·뒤 쪽이 있을 때만 링크, 없으면 흐린 버튼 */}
         <nav aria-label="사찰 등록 신청 목록 페이지" className="flex items-center gap-1">
-          {/* disabled: 지금은 1쪽뿐이라 이전·다음을 누를 수 없게 흐리게 */}
-          {/* aria-label: 화살표 기호만 있어서, 화면 읽기 프로그램에 "이전 페이지"라고 알려 줌 */}
-          {/* &lt; = "<" 기호 (JSX 안에서 < 를 그대로 쓰면 태그로 오해해서 이렇게 씀) */}
-          <button
-            type="button"
-            disabled
-            aria-label="이전 페이지"
-            className="size-8 rounded-md border border-border text-label-13 disabled:opacity-40"
-          >
-            &lt;
-          </button>
-          {/* 지금 보고 있는 1쪽: 진한 색. aria-current="page" = "지금 이 쪽" 표시 */}
-          <button
-            type="button"
-            aria-current="page"
-            className="size-8 rounded-md bg-primary text-label-13 font-bold text-white"
-          >
-            1
-          </button>
-          {/* 다음 페이지 (지금은 누를 수 없음). &gt; = ">" 기호 */}
-          <button
-            type="button"
-            disabled
-            aria-label="다음 페이지"
-            className="size-8 rounded-md border border-border text-label-13 disabled:opacity-40"
-          >
-            &gt;
-          </button>
+          {page > 0 ? (
+            <Link
+              href={pageHref(page - 1)}
+              prefetch={false}
+              aria-label="이전 페이지"
+              className={pageButtonClassName}
+            >
+              &lt;
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              aria-label="이전 페이지"
+              className={`${pageButtonClassName} opacity-40`}
+            >
+              &lt;
+            </button>
+          )}
+          <span aria-current="page" className="px-2 text-label-13 font-bold">
+            {page + 1} / {pageCount}
+          </span>
+          {page + 1 < pageCount ? (
+            <Link
+              href={pageHref(page + 1)}
+              prefetch={false}
+              aria-label="다음 페이지"
+              className={pageButtonClassName}
+            >
+              &gt;
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              aria-label="다음 페이지"
+              className={`${pageButtonClassName} opacity-40`}
+            >
+              &gt;
+            </button>
+          )}
         </nav>
 
-        {/* 한 쪽에 몇 건씩 볼지 고르는 칸 (모양만). Figma 오른쪽 아래 빈 칸 자리 (회원 관리와 같게 둠, 팀 확인 필요) */}
-        {/* aria-label: 칸 이름표(label)가 화면에 없어서, 화면 읽기 프로그램용 이름을 붙임 */}
-        {/* wrapperClassName="w-28": 선택칸 너비 112px */}
-        <SelectField aria-label="한 쪽에 보여 줄 신청 수" defaultValue="20" wrapperClassName="w-28">
-          {/* value: 컴퓨터가 쓰는 값, 사이 글자: 화면에 보이는 글자 */}
-          <option value="20">20개씩</option>
-          <option value="50">50개씩</option>
-          <option value="100">100개씩</option>
-        </SelectField>
+        {/* 한 쪽 건수: 고르고 [적용] → 검색 조건은 그대로, 1쪽부터 */}
+        <form action="/operators" className="flex items-center gap-2">
+          {Object.entries(searchQuery).map(([key, value]) => (
+            <input key={key} type="hidden" name={key} value={value} />
+          ))}
+          <SelectField
+            aria-label="한 쪽에 보여 줄 신청 수"
+            name="size"
+            defaultValue={String(pageSize)}
+            wrapperClassName="w-28"
+          >
+            {LIST_PAGE_SIZES.map((count) => (
+              <option key={count} value={count}>
+                {count}개씩
+              </option>
+            ))}
+          </SelectField>
+          <button type="submit" className="rounded-md border border-border px-2 py-2 text-label-13">
+            적용
+          </button>
+        </form>
       </div>
     </section>
   );

@@ -190,10 +190,8 @@ function ReviewDetail({ application, apiConnected }: ReviewDetailProps) {
         <p className="mt-1 text-label-12 text-muted">
           대표자 {application.representativeName} · 개업일자 {application.openingDate}
         </p>
-        {/* 작은 글자 줄 3: 신청인 아이디 · 신청일 */}
-        <p className="mt-1 text-label-12 text-muted">
-          신청인 {application.operatorLoginId} · 신청일 {application.createdAt}
-        </p>
+        {/* 작은 글자 줄 3: 신청일 (★ 변경 #122: 운영자 번호는 빼고, 신청인은 위 줄 대표자로 봄) */}
+        <p className="mt-1 text-label-12 text-muted">신청일 {application.createdAt}</p>
       </div>
 
       {/* ── 3) API 확인 결과 + 배지 ── */}
