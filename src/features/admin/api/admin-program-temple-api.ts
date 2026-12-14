@@ -250,10 +250,20 @@ async function getPagedList<T>(
   return { kind: "ok", data: rows as T[] };
 }
 
-export function getAdminTempleApprovalRequests(): Promise<
+// ★ 변경 (#122): 서버는 오래된 순(id 오름차순)으로 줌 → 신청일 최신순으로 뒤집어 정렬 (같은 날이면 나중 신청이 위)
+export async function getAdminTempleApprovalRequests(): Promise<
   AdminApiResult<AdminOperatorApplication[]>
 > {
-  return getPagedList("/api/v1/admin/temples/approval-requests", toApprovalApplication);
+  const result = await getPagedList(
+    "/api/v1/admin/temples/approval-requests",
+    toApprovalApplication,
+  );
+  if (result.kind !== "ok") return result;
+  const newestFirst = result.data
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => b.row.createdAt.localeCompare(a.row.createdAt) || b.index - a.index)
+    .map(({ row }) => row);
+  return { kind: "ok", data: newestFirst };
 }
 
 export function getAdminTemples(): Promise<AdminApiResult<AdminTemple[]>> {

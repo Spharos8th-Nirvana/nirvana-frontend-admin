@@ -119,8 +119,8 @@ export function AdminDashboardApplicationTable({
           <tbody>
             {rows.map((application) => (
               <tr key={application.id} className="border-b border-border">
-                {/* 신청인 아이디 */}
-                <td className="px-3 py-3 whitespace-nowrap">{application.operatorLoginId}</td>
+                {/* 신청인: 대표자명 (★ 변경 #122: 운영자 번호 대신) */}
+                <td className="px-3 py-3 whitespace-nowrap">{application.representativeName}</td>
                 {/* 신청일 (DDL createdAt) */}
                 <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                   {application.createdAt}
@@ -155,7 +155,7 @@ export function AdminDashboardApplicationTable({
                         ? `/operators?application=${encodeURIComponent(application.id)}#admin-operator-application-review`
                         : "/operators"
                     }
-                    aria-label={`${application.operatorLoginId} 신청 검토하러 가기`}
+                    aria-label={`${application.representativeName} 신청 검토하러 가기`}
                     className="inline-block rounded-md border border-border px-3 py-1.5 text-label-12 whitespace-nowrap text-ink hover:bg-subtle"
                   >
                     검토

@@ -53,6 +53,11 @@ import type { AdminOperatorApplication } from "@/features/admin/types/admin-oper
 type AdminOperatorsTemplateProps = Readonly<{
   // 표에 보여 줄 신청 목록 (검색 조건으로 걸러진 것)
   applications: AdminOperatorApplication[];
+  // ★ 추가 (#122): 쪽 나누기 — 걸러진 전체 건수 · 지금 쪽(0부터) · 전체 쪽 수 · 한 쪽 건수
+  totalCount: number;
+  page: number;
+  pageCount: number;
+  pageSize: number;
   // ★ 변경 (#96): 주소 ?application= 의 신청 번호 (목록에 없거나 안 골랐으면 null) → 표의 고른 줄
   selectedId: string | null;
   // ★ 변경 (#96): 검토 칸에 보여 줄 신청 (단건 조회 결과, 실패면 null)
@@ -68,6 +73,10 @@ type AdminOperatorsTemplateProps = Readonly<{
 // 이름 붙여 내보내기: 페이지에서 import { AdminOperatorsTemplate } 로 가져다 씁니다.
 export function AdminOperatorsTemplate({
   applications,
+  totalCount,
+  page,
+  pageCount,
+  pageSize,
   selectedId,
   selectedApplication,
   detailNotice,
@@ -83,6 +92,10 @@ export function AdminOperatorsTemplate({
       {/* 왼쪽: 신청 표. ★ 변경 (#96): 함수 대신 검색 조건을 넘김 ([검토]가 링크) */}
       <AdminOperatorApplicationTable
         applications={applications}
+        totalCount={totalCount}
+        page={page}
+        pageCount={pageCount}
+        pageSize={pageSize}
         selectedApplicationId={selectedId}
         searchQuery={searchQuery}
       />

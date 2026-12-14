@@ -100,14 +100,25 @@ export function parseApplicationSearch(params: AdminSearchParams) {
     to: readDate(params, "to"),
   };
 }
+// ★ 추가 (#122): 목록 쪽 나누기 — 주소의 page(1부터) · size(20/50/100, 기본 20)
+export const LIST_PAGE_SIZES = [20, 50, 100] as const;
+export function parseListPage(params: AdminSearchParams) {
+  const page = Number(readParam(params, "page"));
+  const size = Number(readParam(params, "size"));
+  return {
+    page: Number.isSafeInteger(page) && page > 0 ? page - 1 : 0,
+    size: (LIST_PAGE_SIZES as readonly number[]).includes(size) ? size : 20,
+  };
+}
+
 export function filterApplications(rows: AdminOperatorApplication[], s: AdminApplicationSearch) {
   return rows.filter(
     (row) =>
       (s.api === "" || row.apiFailureType === s.api) &&
       (s.status === "" || row.status === s.status) &&
       inRange(row.createdAt, s.from, s.to) &&
-      // 검색어: 신청인 ID / 등록번호 / 사업자명 (검색줄 안내 글과 같음)
-      hasText(s.keyword, row.operatorLoginId, row.registrationNumber, row.businessName),
+      // 검색어: 대표자명 / 등록번호 / 사업자명 (검색줄 안내 글과 같음, ★ 변경 #122: 신청인 ID → 대표자명)
+      hasText(s.keyword, row.representativeName, row.registrationNumber, row.businessName),
   );
 }
 
