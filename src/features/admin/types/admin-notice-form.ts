@@ -4,7 +4,7 @@
  * 화면: 관리자 공지 작성·수정 (/notices/new, /notices/[id]/edit) 입력칸들이 들고 있는 "입력값"의 모양
  * ─────────────────────────────────────────────────────────────
  *
- * ★ 변경 (#117): community 게시글 API에 맞춰 예약 공개·상단 고정·이미지 칸을 뺌 (아래 설명 중 해당 줄은 1차 이전 기준)
+ * ★ 변경 (#117): community 게시글 API에 맞춰 예약 공개·상단 고정 칸을 빼고, 사진은 실제로 올림 (아래 설명 중 해당 줄은 이전 기준)
  *
  * [이 파일은 무엇인가]
  * - 공지를 쓰거나 고칠 때 입력칸 여러 개에 적은 값을 한 상자(values)에 담아 두는데, 그 상자의 "모양(타입)"만 정하는 파일입니다. (붕어빵 틀)
@@ -50,14 +50,13 @@ import type { AdminNoticeStatus } from "@/features/admin/types/admin-notice";
 /** 제목 최대 글자 수. DDL posts.title VARCHAR(200) */
 export const ADMIN_NOTICE_TITLE_MAX_LENGTH = 200;
 
-/** 고른 이미지 한 장 (화면 안에서만 미리 보는 용도, 서버에 보내지 않음) */
-// ★ 변경 (#117): 입력값에서는 뺐지만 organisms/AdminNoticeImageField.tsx 가 쓰므로 남김 (2차 이미지 연결 때 다시 씀)
+/** 올린 사진 한 장 — ★ 변경 (#117): 고르는 즉시 서버에 올리고, 돌려받은 값을 담음 */
 export type AdminNoticeFormImage = {
-  /** 이미지를 구분하는 값. 칸의 key 와 "대표로 지정·지우기" 에 씁니다 (화면에서 만든 임시 값) */
+  /** 사진을 구분하는 값 = media 서비스 mediaUuid. 칸의 key 와 "대표로 지정·지우기" 에 씁니다 */
   id: string;
-  /** 파일 이름 (읽어 주는 이름·안내에 씀) */
+  /** 파일 이름 (읽어 주는 이름·안내에 씀). 수정 화면에서 불러온 사진은 "사진 N" */
   name: string;
-  /** 브라우저가 이 파일을 미리 보여 주려고 만든 임시 주소 (blob:…). 서버 주소가 아닙니다 */
+  /** 사진 CDN 주소 (media 서비스 mediaUrl). 미리 보기와 본문 img 에 씀 */
   previewUrl: string;
 };
 
@@ -71,9 +70,11 @@ export type AdminNoticeFormValues = {
   status: AdminNoticeStatus;
   /** 내용. 보통 글자 — 저장할 때 HTML 로 바꿔 보냄 (utils/admin-notice-content.ts) */
   content: string;
+  /** 올린 사진들. 맨 앞이 대표 사진 (thumbnailMediaUuid). 본문 글 아래에 붙음 */
+  images: AdminNoticeFormImage[];
 };
-// ★ 변경 (#117): 예약 공개 일시(scheduledAt)·상단 고정(pinned·pinnedUntil)·이미지(images) 칸을 뺌
-//   예약은 API가 받지 않고, 고정 여부는 읽을 API가 없고, 이미지는 media 업로드 연결이 필요해 2차로 미룸
+// ★ 변경 (#117): 예약 공개 일시(scheduledAt)·상단 고정(pinned·pinnedUntil) 칸을 뺌
+//   예약은 API가 받지 않고, 상단 고정은 쓰지 않기로 함 (공지는 최신순)
 
 /**
  * 게시 방식 → 화면 글자 (Figma "게시 방식" 칸의 선택지. 글자는 판단 — 위 설명 참고)

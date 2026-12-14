@@ -17,6 +17,9 @@
  *   → 아래에 작은 네모 칸 (맨 앞 "대표", 그다음 "2", "3")
  * - Figma 아래 메모 "이미지는 본문에 함께 노출, 대표 이미지 지정" 에 맞춰, 맨 앞 칸이 대표 이미지입니다.
  *
+ * ★ 변경 (#117): 고른 사진은 묶음 부품이 바로 서버(/notices/images)에 올립니다. 1장 4MB(서버 요청 크기 제한) · 최대 10장,
+ *   JPG·PNG·WEBP 만 받습니다. 올리는 동안(uploading)은 칸이 잠깁니다. 아래 설명 중 5MB·미리 보기만 내용은 이전 기준입니다.
+ *
  * [반응하는 것] — 서버로 보내지는 않고 이 화면 안에서만
  * - 상자를 눌러 파일을 고르거나, 파일을 끌어다 놓으면 아래 작은 칸에 미리 보기가 생깁니다. (그림 파일만, 여러 장 가능)
  * - 미리 보기 칸을 누르면 그 이미지가 대표(맨 앞)가 됩니다.
@@ -59,12 +62,17 @@ type AdminNoticeImageFieldProps = Readonly<{
   onAddFiles: (files: File[]) => void;
   onSelectCover: (imageId: string) => void;
   onRemove: (imageId: string) => void;
+  /** ★ 변경 (#117): 사진을 올리는 중이면 true (고르기 칸을 잠금) */
+  uploading?: boolean;
 }>;
 
 // 빈 칸을 포함해 최소 몇 칸을 보여 줄지 (Figma: 대표 / 2 / 3)
 const MIN_SLOT_COUNT = 3;
 // ★ 변경 (2026-12-05, 새 Admin #40 — 사진 1장 5MB · 최대 10장): 사진 한 장의 최대 크기 (5MB = 5 × 1024 × 1024 바이트)
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
+// ★ 변경 (#117): 5MB → 4MB (서버를 거쳐 올리므로 Vercel 요청 크기 4.5MB 안쪽)
+const MAX_FILE_SIZE = 4 * 1024 * 1024;
+// ★ 변경 (#117): 서버가 받는 사진 형식 (media 서비스 규칙)
+const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 // ★ 변경: 한 공지에 붙일 수 있는 최대 장 수
 const MAX_IMAGE_COUNT = 10;
 
@@ -74,6 +82,7 @@ export function AdminNoticeImageField({
   onAddFiles,
   onSelectCover,
   onRemove,
+  uploading = false,
 }: AdminNoticeImageFieldProps) {
   // 보여 줄 칸 수: 이미지가 3장보다 많으면 그만큼, 아니면 3칸
   const slotCount = Math.max(MIN_SLOT_COUNT, images.length);
@@ -83,12 +92,17 @@ export function AdminNoticeImageField({
   const [limitMessage, setLimitMessage] = useState("");
   // ★ 변경: 10장이 다 찼는지 (차면 고르기 상자를 막음)
   const isFull = images.length >= MAX_IMAGE_COUNT;
+  // ★ 변경 (#117): 다 찼거나 올리는 중이면 고르기 잠금
+  const isLocked = isFull || uploading;
 
   // ★ 변경: 고르거나 놓은 파일을 5MB · 10장 기준으로 거른 뒤, 통과한 파일만 위에 알림
   function handleFiles(files: File[]) {
     // 5MB 를 넘는 사진 / 크기가 괜찮은 사진으로 나눔
-    const tooLarge = files.filter((file) => file.size > MAX_FILE_SIZE);
-    const sizeOk = files.filter((file) => file.size <= MAX_FILE_SIZE);
+    // ★ 변경 (#117): JPG·PNG·WEBP 가 아닌 파일은 먼저 뺌
+    const wrongType = files.filter((file) => !ACCEPTED_TYPES.includes(file.type));
+    const typeOk = files.filter((file) => ACCEPTED_TYPES.includes(file.type));
+    const tooLarge = typeOk.filter((file) => file.size > MAX_FILE_SIZE);
+    const sizeOk = typeOk.filter((file) => file.size <= MAX_FILE_SIZE);
     // 남은 자리 수 (음수가 되지 않게 0 아래로는 안 내려감)
     const remaining = Math.max(0, MAX_IMAGE_COUNT - images.length);
     // 남은 자리만큼만 앞에서부터 받음, 나머지는 장 수 초과
@@ -98,7 +112,8 @@ export function AdminNoticeImageField({
     if (accepted.length > 0) onAddFiles(accepted);
     // 뺀 이유를 글로 모음 (없으면 빈 글자 → 안내가 사라짐)
     const reasons: string[] = [];
-    if (tooLarge.length > 0) reasons.push(`5MB를 넘는 사진 ${tooLarge.length}장`);
+    if (wrongType.length > 0) reasons.push(`JPG·PNG·WEBP가 아닌 파일 ${wrongType.length}개`);
+    if (tooLarge.length > 0) reasons.push(`4MB를 넘는 사진 ${tooLarge.length}장`);
     if (overCount > 0) reasons.push(`최대 ${MAX_IMAGE_COUNT}장을 넘는 사진 ${overCount}장`);
     setLimitMessage(reasons.length > 0 ? `${reasons.join("과 ")}은 추가하지 않았어요.` : "");
   }
@@ -123,29 +138,31 @@ export function AdminNoticeImageField({
           );
           // 그림 파일이 하나라도 있을 때만 알림
           // ★ 변경: 10장이 찼으면 놓아도 받지 않음 / 그림 파일이 있으면 5MB · 10장 검사로
-          if (isFull) return;
+          if (isLocked) return;
           if (files.length > 0) handleFiles(files);
         }}
         // flex 가운데 정렬, 높이 112px, 회색 바탕 + 점선 테두리 (Figma 의 회색 상자). focus-within: 안의 입력이 포커스되면 테두리 진하게
         // ★ 변경: 10장이 차면 흐리게 + 손가락 모양 대신 금지 모양, 안내 글과 연결 (화면 읽기 프로그램)
         aria-describedby="admin-notice-image-limit"
         className={`flex h-28 items-center justify-center rounded-md border border-dashed border-border bg-subtle px-4 text-center text-label-13 text-muted focus-within:border-primary ${
-          isFull ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:border-primary"
+          isLocked ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:border-primary"
         }`}
       >
         {/* ★ 변경: 10장이 차면 안내 글을 바꿈 */}
         {isFull
           ? `사진은 최대 ${MAX_IMAGE_COUNT}장까지예요. 하나를 빼면 다시 추가할 수 있어요`
-          : "이미지를 끌어다 놓거나 선택 (여러 장 가능, 1장 5MB · 최대 10장)"}
+          : uploading
+            ? "사진을 올리고 있어요…"
+            : "이미지를 끌어다 놓거나 선택 (여러 장 가능, JPG·PNG·WEBP, 1장 4MB · 최대 10장)"}
         {/* 실제 파일 고르기 칸. sr-only = 눈에는 안 보이지만 키보드·화면 읽기 프로그램은 사용 가능 */}
         {/* accept="image/*": 그림 파일만, multiple: 여러 장 */}
         <input
           id="admin-notice-image-input"
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           multiple
           // ★ 변경: 10장이 차면 파일 고르기 칸을 끔
-          disabled={isFull}
+          disabled={isLocked}
           className="sr-only"
           onChange={(event) => {
             // 고른 파일들을 배열로 바꿔 위에 알림

@@ -21,7 +21,8 @@ type DocumentS3Config = { bucket: string; client: S3Client };
 let cachedConfig: DocumentS3Config | null | undefined;
 
 // 설정이 하나라도 없으면 null (화면은 "서류를 열 수 없습니다" 안내)
-function getDocumentS3Config(): DocumentS3Config | null {
+// ★ 변경 (#117): 공지 사진 업로드(api/s3-media-upload.ts)도 같은 버킷 설정을 쓰므로 export
+export function getDocumentS3Config(): DocumentS3Config | null {
   if (cachedConfig !== undefined) return cachedConfig;
 
   const bucket = process.env.MEDIA_S3_BUCKET;

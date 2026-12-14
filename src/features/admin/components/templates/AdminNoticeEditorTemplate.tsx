@@ -12,8 +12,9 @@
  *     · notice 를 받으면   = 공지 수정: 그 공지의 값이 칸에 채워진 채 시작, 버튼 글자 "수정"
  *
  * ★ 변경 (#117): [등록]/[수정]이 실제로 저장합니다 (actions/admin-notice-actions.ts → community NOTICE 게시판).
- *   저장에 성공하면 공지 목록(listHref)으로 이동합니다. 이미지 칸·예약 공개·상단 고정은 1차에서 뺐습니다.
- *   아래 [화면 안에서만 반응하는 것]·[빠진 칸 검사] 중 이미지·예약·고정 설명은 1차 이전 기준입니다.
+ *   저장에 성공하면 공지 목록(listHref)으로 이동합니다. 예약 공개·상단 고정은 뺐습니다.
+ *   사진은 고르는 즉시 /notices/images 로 1장씩 올리고, 돌려받은 CDN 주소를 본문 아래에 붙여 저장합니다.
+ *   아래 [화면 안에서만 반응하는 것]·[빠진 칸 검사] 중 이미지 미리 보기·예약·고정 설명은 이전 기준입니다.
  *
  * [화면 안에서만 반응하는 것] — 저장·업로드 없음 (API 확정 후 별도 Issue)
  * - 입력칸: 쓰는 대로 바뀜 / 이미지: 고르면 미리 보기, 대표 지정·빼기
@@ -64,8 +65,12 @@ import { useState, useTransition } from "react";
 // ★ 변경 (#117): 저장 Server Action
 import { saveNoticeAction } from "@/features/admin/actions/admin-notice-actions";
 import type { AdminNotice } from "@/features/admin/types/admin-notice";
-import type { AdminNoticeFormValues } from "@/features/admin/types/admin-notice-form";
+import type {
+  AdminNoticeFormImage,
+  AdminNoticeFormValues,
+} from "@/features/admin/types/admin-notice-form";
 import { AdminNoticeEditorFields } from "@/features/admin/components/organisms/AdminNoticeEditorFields";
+import { AdminNoticeImageField } from "@/features/admin/components/organisms/AdminNoticeImageField";
 import { AdminNoticePreview } from "@/features/admin/components/organisms/AdminNoticePreview";
 import { useUnsavedChangesWarning } from "@/features/admin/utils/use-unsaved-changes-warning";
 
@@ -87,15 +92,40 @@ const ruleNotes = [
   "등록과 수정이 같은 화면입니다 (수정할 때는 기존 값이 채워짐)",
   "즉시 게시한 공지는 커뮤니티 공지사항에 바로 보입니다.",
   "직접 쓴 공지만 수정할 수 있습니다.",
-  "사진 첨부와 상단 고정은 준비 중입니다.",
+  "사진은 글 아래에 붙고, 맨 앞 사진이 대표 사진입니다.",
 ];
 
 // 처음 입력값: 작성이면 빈 칸, 수정이면 그 공지의 값
 function createInitialValues(notice?: AdminNotice): AdminNoticeFormValues {
   if (notice === undefined) {
-    return { title: "", status: "PUBLISHED", content: "" };
+    return { title: "", status: "PUBLISHED", content: "", images: [] };
   }
-  return { title: notice.title, status: notice.status, content: notice.content ?? "" };
+  return {
+    title: notice.title,
+    status: notice.status,
+    content: notice.content ?? "",
+    images: (notice.images ?? []).map((image, index) => ({
+      id: image.mediaUuid,
+      name: `사진 ${index + 1}`,
+      previewUrl: image.mediaUrl,
+    })),
+  };
+}
+
+// 사진 1장을 관리자 서버로 올림 → { mediaUuid, mediaUrl } 또는 실패 안내 글
+async function uploadImage(file: File): Promise<AdminNoticeFormImage | string> {
+  const body = new FormData();
+  body.append("file", file);
+  try {
+    const response = await fetch("/notices/images", { method: "POST", body });
+    const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    if (response.ok && typeof data?.mediaUuid === "string" && typeof data.mediaUrl === "string") {
+      return { id: data.mediaUuid, name: file.name, previewUrl: data.mediaUrl };
+    }
+    return typeof data?.message === "string" ? data.message : "사진을 올리지 못했습니다.";
+  } catch {
+    return "사진을 올리지 못했습니다. 잠시 후 다시 시도해 주세요.";
+  }
 }
 
 export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEditorTemplateProps) {
@@ -111,10 +141,49 @@ export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEdito
   const [message, setMessage] = useState<EditorMessage | null>(null);
   // ★ 변경 (#117): 저장 중이면 버튼을 잠금
   const [isSaving, startSaving] = useTransition();
+  // ★ 변경 (#117): 사진을 올리는 중이면 고르기·저장 잠금
+  const [isUploading, setIsUploading] = useState(false);
 
   function handleChange(patch: Partial<AdminNoticeFormValues>) {
     setValues((current) => ({ ...current, ...patch }));
     setMessage(null);
+  }
+
+  // 사진을 고르면: 1장씩 올리고, 올라간 사진만 목록 뒤에 붙임
+  async function handleAddFiles(files: File[]) {
+    setIsUploading(true);
+    setMessage({ kind: "info", text: `사진 ${files.length}장을 올리고 있어요…` });
+    const failures: string[] = [];
+    for (const file of files) {
+      const result = await uploadImage(file);
+      if (typeof result === "string") {
+        failures.push(`${file.name}: ${result}`);
+        continue;
+      }
+      setValues((current) => ({ ...current, images: [...current.images, result] }));
+    }
+    setIsUploading(false);
+    setMessage(failures.length > 0 ? { kind: "error", text: failures.join(" / ") } : null);
+  }
+
+  // 사진을 눌러 대표로 지정하면: 그 사진을 맨 앞으로 옮김 (맨 앞 = 대표)
+  function handleSelectCover(imageId: string) {
+    setValues((current) => {
+      const target = current.images.find((image) => image.id === imageId);
+      if (target === undefined) return current;
+      return {
+        ...current,
+        images: [target, ...current.images.filter((image) => image.id !== imageId)],
+      };
+    });
+  }
+
+  // 사진 [×]: 목록에서 뺌 (이미 올라간 파일은 media 서비스가 쓰이지 않는 파일로 정리)
+  function handleRemoveImage(imageId: string) {
+    setValues((current) => ({
+      ...current,
+      images: current.images.filter((image) => image.id !== imageId),
+    }));
   }
 
   // [등록]/[수정]: 빠진 칸 검사 → 서버에 저장 → 성공하면 목록으로
@@ -130,7 +199,13 @@ export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEdito
     }
     setMessage({ kind: "info", text: "저장하고 있어요…" });
     startSaving(async () => {
-      const result = await saveNoticeAction({ postUuid: notice?.id, ...values });
+      const result = await saveNoticeAction({
+        postUuid: notice?.id,
+        title: values.title,
+        status: values.status,
+        content: values.content,
+        images: values.images.map((image) => ({ mediaUuid: image.id, mediaUrl: image.previewUrl })),
+      });
       if (!result.ok) {
         setMessage({ kind: "error", text: result.message });
         return;
@@ -154,11 +229,20 @@ export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEdito
         }}
         className="flex flex-col gap-6 rounded-xl border border-border bg-surface p-6"
       >
-        {/* 글자·고르기 입력칸 3개 (★ 변경 #117: 이미지 칸은 2차) */}
+        {/* 글자·고르기 입력칸 3개 */}
         <AdminNoticeEditorFields
           values={values}
           statusLocked={statusLocked}
           onChange={handleChange}
+        />
+
+        {/* 사진 첨부 칸 (★ 변경 #117: 고르면 바로 서버에 올림) */}
+        <AdminNoticeImageField
+          images={values.images}
+          uploading={isUploading}
+          onAddFiles={handleAddFiles}
+          onSelectCover={handleSelectCover}
+          onRemove={handleRemoveImage}
         />
 
         {/* ── 버튼 줄: 왼쪽 안내 글, 오른쪽 [미리보기] [취소] [등록/수정] ── */}
@@ -192,7 +276,7 @@ export function AdminNoticeEditorTemplate({ listHref, notice }: AdminNoticeEdito
           {/* ★ 변경 (#117): 저장 중이면 잠금 */}
           <button
             type="submit"
-            disabled={isSaving}
+            disabled={isSaving || isUploading}
             className="rounded-md bg-primary px-5 py-2.5 text-label-13 font-bold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSaving ? "저장 중" : isEdit ? "수정" : "등록"}
