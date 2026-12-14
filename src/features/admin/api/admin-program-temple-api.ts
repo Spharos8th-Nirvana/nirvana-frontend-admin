@@ -103,6 +103,12 @@ function toApprovalApplication(item: unknown): AdminOperatorApplication | null {
   // ★ 변경 (#96): 증명서 파일 번호(Media UUID). 있으면 검토 칸에 "증명서가 제출되었습니다." (파일 열기는 아직 안 됨)
   const certificateMediaUuid =
     typeof row.certificateMediaUuid === "string" ? row.certificateMediaUuid.trim() : "";
+  // ★ 변경 (#115): 서류 번호 목록. 글자가 아닌 값은 빼고, 목록이 없으면 대표 파일 하나로
+  const fileUuids = Array.isArray(row.fileUuids)
+    ? row.fileUuids.filter((value): value is string => typeof value === "string" && value !== "")
+    : certificateMediaUuid
+      ? [certificateMediaUuid]
+      : [];
   return {
     id,
     operatorLoginId: operatorUuid,
@@ -115,6 +121,7 @@ function toApprovalApplication(item: unknown): AdminOperatorApplication | null {
     status,
     createdAt,
     ...(certificateMediaUuid ? { certificateMediaUuid } : {}),
+    ...(fileUuids.length > 0 ? { fileUuids } : {}),
     ...(reviewedAt ? { reviewedAt } : {}),
     ...(rejectReason ? { rejectReason } : {}),
   };

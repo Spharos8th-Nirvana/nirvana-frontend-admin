@@ -101,6 +101,23 @@ const certificateUnavailable = "현재 이 화면에서 증명서를 열람할 �
 const reviewUnavailable = "승인·반려 저장은 준비 중이에요.";
 
 // 이름 붙여 내보내기: 묶음 부품에서 import { AdminOperatorApplicationReviewPanel } 로 가져다 씁니다.
+// ★ 변경 (#115): 서류 형식 · 크기 글자. 예: "PNG · 124KB" (파일 정보를 못 받았으면 안내)
+const documentTypeLabels: Record<string, string> = {
+  "application/pdf": "PDF",
+  "image/jpeg": "JPG",
+  "image/png": "PNG",
+};
+
+function documentMeta(mimeType: string | null, fileSize: number | null) {
+  if (mimeType === null || fileSize === null) return "파일 정보를 불러오지 못했습니다.";
+  const type = documentTypeLabels[mimeType] ?? mimeType;
+  const size =
+    fileSize >= 1024 * 1024
+      ? `${(fileSize / (1024 * 1024)).toFixed(1)}MB`
+      : `${Math.max(1, Math.round(fileSize / 1024))}KB`;
+  return `${type} · ${size}`;
+}
+
 export function AdminOperatorApplicationReviewPanel({
   application,
   detailNotice,
@@ -194,7 +211,32 @@ function ReviewDetail({ application, apiConnected }: ReviewDetailProps) {
       <div className="flex flex-col gap-2 border-b border-border pb-4">
         <p className="text-label-13 font-bold text-ink">증명서 파일</p>
         {/* ★ 변경 (#96): 파일 번호(서버) 또는 파일 이름(임시 데이터)이 있으면 제출됨. 이름이 없으면 "증명서가 제출되었습니다." */}
-        {application.certificateMediaUuid || application.certificateFileName ? (
+        {/* ★ 변경 (#115): 서버 신청이면 서류마다 이름 · 형식 · 크기와 [열기](새 탭, 서버가 5분짜리 보기 주소로 보냄) */}
+        {application.documents && application.documents.length > 0 ? (
+          <ul className="flex flex-col gap-2">
+            {application.documents.map((file, index) => (
+              <li key={file.mediaUuid} className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-label-13 wrap-anywhere text-ink">
+                    {file.fileName ?? `증빙 서류 ${index + 1}`}
+                  </p>
+                  <p className="mt-1 text-label-12 text-muted">
+                    {documentMeta(file.mimeType, file.fileSize)}
+                  </p>
+                </div>
+                <a
+                  href={`/operators/documents/${encodeURIComponent(file.mediaUuid)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${file.fileName ?? `증빙 서류 ${index + 1}`} 새 탭에서 열기`}
+                  className={smallButtonClassName}
+                >
+                  열기
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : application.certificateMediaUuid || application.certificateFileName ? (
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="text-label-13 wrap-anywhere text-ink">

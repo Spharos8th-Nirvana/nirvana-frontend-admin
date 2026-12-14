@@ -63,6 +63,8 @@ import {
   adminApiDetailNotice,
   adminApiFallbackNotice,
 } from "@/features/admin/api/admin-api-notice";
+// ★ 변경 (#115): 증빙 서류 파일 정보
+import { getApplicationDocuments } from "@/features/admin/api/admin-media-api";
 import {
   getAdminTempleApprovalRequest,
   getAdminTempleApprovalRequests,
@@ -108,7 +110,15 @@ export default async function AdminOperatorsPage({ searchParams }: PageProps) {
       ? await getAdminTempleApprovalRequest(selectedRow.id)
       : null;
   // 단건 조회 성공 → 그 값 / 실패 → null(안내만) / 조회 안 함(임시 목록) → 목록의 줄 그대로
-  const selectedApplication = detail ? (detail.kind === "ok" ? detail.data : null) : selectedRow;
+  const detailApplication = detail ? (detail.kind === "ok" ? detail.data : null) : selectedRow;
+  // ★ 변경 (#115): 서버에서 받은 신청이면 증빙 서류마다 파일 정보(이름 · 형식 · 크기)를 붙여 검토 칸에 넘김
+  const selectedApplication =
+    detail?.kind === "ok" && detailApplication?.fileUuids
+      ? {
+          ...detailApplication,
+          documents: await getApplicationDocuments(detailApplication.fileUuids),
+        }
+      : detailApplication;
   // ★ 변경 (#96): [검토] 링크에 붙일 검색 조건 (빈 값은 빼서 주소를 짧게)
   const searchQuery = Object.fromEntries(
     Object.entries(search).filter(([, value]) => value !== ""),

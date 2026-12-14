@@ -79,6 +79,14 @@ export type AdminRegistrationType = "BUSINESS" | "UNIQUE_NUMBER";
 // export: 다른 파일에서 import 해서 쓸 수 있게 내보냅니다.
 // type 이름 = { 칸이름: 값의 종류; ... } 모양으로 정합니다.
 // 칸 이름은 DDL 칸 이름을 그대로 따랐고, DDL에 다른 표를 거쳐야 하는 값은 이름 옆에 적었습니다.
+// ★ 변경 (#115): 검토 칸 증빙 서류 한 장. 파일 정보 조회에 실패하면 이름 · 형식 · 크기가 null
+export type AdminApplicationDocument = {
+  mediaUuid: string;
+  fileName: string | null;
+  mimeType: string | null;
+  fileSize: number | null;
+};
+
 export type AdminOperatorApplication = {
   /**
    * 신청을 서로 구분하는 값. 표의 key 와 "지금 고른 신청" 기억에 씁니다.
@@ -106,6 +114,10 @@ export type AdminOperatorApplication = {
   apiFailureType: AdminApiFailureType | "NOT_PROVIDED";
   /** ★ 변경 (#96): 심사 접수 시 저장된 증명서의 Media UUID (Swagger certificateMediaUuid). 제출되지 않았으면 생략됩니다. */
   certificateMediaUuid?: string;
+  /** ★ 변경 (#115): 증빙 서류 Media UUID 목록 (Swagger fileUuids, 1~5장). 옛 신청은 certificateMediaUuid 하나만 들어 있음 */
+  fileUuids?: string[];
+  /** ★ 변경 (#115): 검토 칸 서류 목록. 고른 신청만 page.tsx 가 파일 정보 API 로 채움 (임시 데이터는 없음) */
+  documents?: AdminApplicationDocument[];
   /**
    * 증명서 파일 이름. 검토 칸 "증명서 파일명 [열기]"
    * DDL: 이 표에는 certificateMediaUuid(파일 번호)만 있고, 파일 이름은 다른 표 media.originalFileName 에 있습니다.
