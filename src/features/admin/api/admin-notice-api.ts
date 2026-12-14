@@ -27,7 +27,13 @@ import "server-only";
 
 import type { AdminNotice, AdminNoticeStatus } from "../types/admin-notice";
 import { noticeHtmlToImages, noticeHtmlToText } from "../utils/admin-notice-content";
-import { adminApiGet, adminApiPatch, adminApiPost, type AdminApiResult } from "./admin-api";
+import {
+  adminApiDelete,
+  adminApiGet,
+  adminApiPatch,
+  adminApiPost,
+  type AdminApiResult,
+} from "./admin-api";
 
 /** 사용자 사이트 커뮤니티 공지사항 게시판 코드 */
 export const NOTICE_BOARD_CODE = "NOTICE";
@@ -209,4 +215,9 @@ export function updateAdminNotice(postUuid: string, body: AdminNoticeBody) {
 /** 임시저장 공지를 지금 공개 */
 export function publishAdminNotice(postUuid: string) {
   return adminApiPost(`/api/v1/posts/${encodeURIComponent(postUuid)}/publish`);
+}
+
+// ★ 추가 (#120): 공지 삭제 — community 는 작성자 본인과 ADMIN 이 지울 수 있음 (삭제 표시만, 다시 요청해도 204)
+export function deleteAdminNotice(postUuid: string) {
+  return adminApiDelete(`/api/v1/posts/${encodeURIComponent(postUuid)}`);
 }
