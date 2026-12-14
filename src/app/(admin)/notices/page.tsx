@@ -24,11 +24,11 @@
  *
  * [작동 순서]
  * 1) 사이드바 "공지 관리" → 루트 틀 → 관리자 틀(사이드바 강조) → 이 파일
- * 2) 임시 공지 8개(adminNotices)를 묶음 부품에 넘김
+ * 2) ★ 변경 (#117): 임시 공지 대신 community NOTICE 게시판 공지(getAdminNotices)를 받아 묶음 부품에 넘김
  * 3) 탭 제목 "공지 관리 | NIRVANA"
  *
  * [연결점]
- * - 가져다 쓰는 것: AdminNoticeSearchBar (molecules), AdminNoticesTemplate (templates), adminNotices (data — 임시)
+ * - 가져다 쓰는 것: AdminNoticeSearchBar (molecules), AdminNoticesTemplate (templates), getAdminNotices (api — #117)
  * - 이 파일을 부르는 것: Next.js (주소 /notices)
  * - 본보기: src/app/(admin)/reports/page.tsx (#46)
  *
@@ -43,8 +43,9 @@ import type { Metadata } from "next";
 import { AdminNoticeSearchBar } from "@/features/admin/components/molecules/AdminNoticeSearchBar";
 // 공지 목록 묶음 (유일한 Client Component)
 import { AdminNoticesTemplate } from "@/features/admin/components/templates/AdminNoticesTemplate";
-// 임시 공지 8개
-import { adminNotices } from "@/features/admin/data/admin-notices";
+// ★ 변경 (#117): 임시 공지 → 서버 공지 목록 / 실패 이유 안내
+import { getAdminNotices } from "@/features/admin/api/admin-notice-api";
+import { adminApiDetailNotice } from "@/features/admin/api/admin-api-notice";
 // ★ 변경: 주소의 검색 조건 정리 + 목록 거르기 도우미
 // ★ 변경 (2026-12-04, Admin #10): + noticeSearchSuffix — 검색 조건을 주소 뒤 글자로 (작성·수정 링크에 붙임)
 import {
@@ -66,9 +67,11 @@ export const metadata: Metadata = {
 // ★ 변경 (2026-12-07 — 화면 메모 정리): 개발 · 검토용 메모(DB 표 이름 · Figma · 팀 확인 · 임시 상태)를 화면에서 빼고,
 //   관리자에게 필요한 안내만 짧게 남김. 뺀 메모는 아래 주석에 그대로 보관 (화면에는 안 보임)
 // 아래 규칙 안내 (관리자용)
+// ★ 변경 (#117): 고정 안내 → 실제 연결 규칙 안내
 const ruleNotes = [
   "공지 작성·수정은 새 탭에서 열립니다.",
-  "고정한 공지는 커뮤니티 목록 맨 위에도 보입니다.",
+  "게시한 공지는 커뮤니티 공지사항에 보입니다.",
+  "직접 쓴 공지만 수정할 수 있습니다.",
 ];
 // [화면에서 뺀 개발 메모 — 보관]
 // - 공지는 관리자만 작성 (Figma 회색 메모)
@@ -79,8 +82,8 @@ const ruleNotes = [
 export default async function AdminNoticesPage({ searchParams }: PageProps) {
   // ★ 변경: 주소의 검색 조건 → 정리된 조건 (모르는 값은 "전체")
   const search = parseNoticeSearch(await searchParams);
-  // ★ 변경: 조건에 맞는 것만 (조건이 없으면 전체 그대로)
-  const rows = filterNotices(adminNotices, search);
+  // ★ 변경 (#117): 서버에서 공지 목록을 받음 (공개 공지 + 내 임시저장·숨김 공지)
+  const result = await getAdminNotices();
 
   return (
     // 본문: 여백 32px, 위에서 아래로(사이 24px)
@@ -94,11 +97,20 @@ export default async function AdminNoticesPage({ searchParams }: PageProps) {
       {/* 공지 목록 (고정 버튼은 화면 안에서 동작) */}
       {/* ★ 변경: 걸러진 목록(rows)만. key: 조건이 바뀌면 새로 그려 고른 줄을 비움 */}
       {/* ★ 변경 (2026-12-04, Admin #10): searchSuffix — 지금 검색 조건 "?keyword=…" (없으면 ""). 표의 작성·수정 링크에 붙음 */}
-      <AdminNoticesTemplate
-        key={JSON.stringify(search)}
-        notices={rows}
-        searchSuffix={noticeSearchSuffix(search)}
-      />
+      {/* ★ 변경 (#117): 목록을 못 받으면 이유 안내 (임시 데이터는 보여 주지 않음) */}
+      {result.kind !== "ok" ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-border bg-surface p-5 text-label-14 text-error"
+        >
+          {adminApiDetailNotice(result, "공지")}
+        </p>
+      ) : (
+        <AdminNoticesTemplate
+          notices={filterNotices(result.data, search)}
+          searchSuffix={noticeSearchSuffix(search)}
+        />
+      )}
 
       {/* 규칙 안내 (관리자용) */}
       <ul className="flex flex-col gap-1 text-label-12 text-muted">
