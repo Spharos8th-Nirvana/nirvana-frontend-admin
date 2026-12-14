@@ -11,6 +11,8 @@
  *    기존 공지: 제목·내용 수정 → "즉시 게시"를 고른 임시저장 글이면 이어서 공개
  * 3) 성공하면 공지 목록(/notices)을 새로 그리게 합니다.
  *
+ * ★ 추가 (#120): 공지 목록의 [삭제] — deleteNoticeAction(공지 id). 다른 관리자가 쓴 공지도 지울 수 있음
+ *
  * [실패 안내]
  * - 401/403 은 공용 문구 (fromApiResult), 404 는 "공지를 찾을 수 없음", 그 밖은 저장 실패 문구
  * ─────────────────────────────────────────────────────────────
@@ -22,6 +24,7 @@ import { fromApiResult, type AdminActionResult } from "../api/admin-action-resul
 import type { AdminApiResult } from "../api/admin-api";
 import {
   createAdminNotice,
+  deleteAdminNotice,
   isNoticeId,
   publishAdminNotice,
   updateAdminNotice,
@@ -117,4 +120,22 @@ export async function saveNoticeAction(input: SaveNoticeInput): Promise<AdminAct
   }
   revalidatePath("/notices");
   return { ok: true, data: input.postUuid };
+}
+
+// ★ 추가 (#120): 공지 삭제 — 성공하면 목록을 새로 그림
+export async function deleteNoticeAction(postUuid: string): Promise<AdminActionResult> {
+  const fallback = "공지를 삭제하지 못했습니다.";
+  if (!(await getAdminSession())) return fromApiResult({ kind: "unauthorized" }, fallback);
+  if (!isNoticeId(postUuid)) return invalid("공지를 찾을 수 없습니다.");
+
+  const result = await deleteAdminNotice(postUuid);
+  if (result.kind !== "ok") {
+    const message =
+      result.kind === "unavailable" && result.httpStatus === 404
+        ? "공지를 찾을 수 없습니다. 목록을 새로 고친 뒤 다시 시도해 주세요."
+        : fallback;
+    return fromApiResult(result, message) as AdminActionResult;
+  }
+  revalidatePath("/notices");
+  return { ok: true };
 }

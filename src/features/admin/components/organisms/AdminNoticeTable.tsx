@@ -47,6 +47,8 @@
 
 // ★ 변경: 화면 이동 링크 (Next.js 공용) — [+ 공지 작성]·[수정]에 씀
 import Link from "next/link";
+// ★ 추가 (#120): 줄마다 [삭제] 버튼 (확인 창 → 삭제 → 목록 새로 그림)
+import { AdminNoticeDeleteButton } from "@/features/admin/components/molecules/AdminNoticeDeleteButton";
 // 공지 모양
 import type { AdminNotice } from "@/features/admin/types/admin-notice";
 // 게시 상태 이름표, 숨김 글자
@@ -194,6 +196,8 @@ export function AdminNoticeTable({ notices, searchSuffix }: AdminNoticeTableProp
                         {notice.hidden ? "숨김" : "다른 관리자"}
                       </span>
                     )}
+                    {/* ★ 추가 (#120): 삭제는 작성자 본인과 ADMIN 모두 가능 → 모든 줄(다른 관리자 · 숨김 포함)에 [삭제] */}
+                    <AdminNoticeDeleteButton noticeId={notice.id} noticeTitle={notice.title} />
                   </div>
                 </td>
               </tr>

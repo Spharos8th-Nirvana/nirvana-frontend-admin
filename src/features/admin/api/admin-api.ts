@@ -39,7 +39,8 @@ async function parseEnvelope(response: Response): Promise<AdminApiResult<unknown
 }
 
 async function adminApiRequest(
-  method: "GET" | "POST" | "PATCH" | "PUT",
+  // ★ 변경 (#120): + DELETE (공지 삭제)
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
   path: string,
   body?: unknown,
 ): Promise<AdminApiResult<unknown>> {
@@ -87,4 +88,9 @@ export async function adminApiPatch(path: string, body: unknown): Promise<AdminA
 
 export async function adminApiPut(path: string, body: unknown): Promise<AdminApiResult<unknown>> {
   return adminApiRequest("PUT", path, body);
+}
+
+// ★ 추가 (#120): 삭제 요청 (성공은 보통 204 → data 는 null)
+export async function adminApiDelete(path: string): Promise<AdminApiResult<unknown>> {
+  return adminApiRequest("DELETE", path);
 }
